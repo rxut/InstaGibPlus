@@ -1753,9 +1753,11 @@ Forces clients to do demos.
 **Type: bool**  
 **Default: False**  
 
-If `True`, debug data turns on for every player when a match starts, the same as each player typing `enableDebugData 1`. It turns off 2 seconds after the match ends, which saves the debug log file in each player's UT Logs folder, named IGPlusDebug_\<date\>_\<time\>.log. Players who join during the match get it from their first spawn. It starts after the warmup countdown, the same as [bForceDemo](#bforcedemo), so it only runs on servers with bTournament on. It does not run during warmup.
+If `True`, debug data turns on for every player when a match starts, the same as each player typing `enableDebugData 1`. The debug log file goes in each player's UT Logs folder, named IGPlusDebug_\<date\>_\<time\>.log. During the match the game writes nothing to disk for it. The lines are kept in memory and the file is written from the moment the match ends. Debug data stays on for 2 more seconds, so the last lines of the match still go in. A game that closes during the match leaves no file for that match. Players who join during the match get it from their first spawn. It starts after the warmup countdown, the same as [bForceDemo](#bforcedemo), so it only runs on servers with bTournament on. It does not run during warmup.
 
 It starts once per map. A player who types `enableDebugData 0` during a match stays off until the next map.
+
+Each player's game also sends a copy of the file to the server, starting when the match ends. Nothing is sent during the match. The server saves the copy in the `ClientDebugLogs` folder next to `System`, named IGPlusDebug_\<date\>_\<time\>_\<player number\>_\<name\>.log. A usual file arrives within about 15 seconds of the match end. A very long one, 2 million characters, takes over a minute, and longer on a slow connection. If the map changes first, the copy stops there and keeps the .tmp.log name. A player who leaves during the match sends nothing. The server takes at most 2.5 million characters from one player per map.
 
 In the IG+ server settings menu this is `Auto Debug Data`.
 
