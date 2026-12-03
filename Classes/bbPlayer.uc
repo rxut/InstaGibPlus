@@ -545,6 +545,15 @@ var int IGPlus_DetStatLateSpot;    // late throws that left from the thrower's o
 // commands the two sides resolved differently, and seconds with shots held
 // by the fire clock margin. The first two together at most one a second.
 var int IGPlus_StatShotRefused, IGPlus_StatShotUnbound, IGPlus_StatSwitchMismatch, IGPlus_StatClockHolds;
+// Server: a fire press on a move bound to the rocket launcher, until it is let
+// go (IGPlus_RocketPressTrack). A press the client loaded rockets on and the
+// server fired no volley for is a [DET-ROCKET] line and counts here.
+var float IGPlus_RPressTS;       // 0: none open
+var int IGPlus_RPressCharge;     // the most rockets the client's moves said were loaded
+var string IGPlus_RPressAt;      // the server's state at the press
+var string IGPlus_RPressRel;     // and at the move that lets go, before its weapon step
+var float IGPlus_RPressLogTS;
+var int IGPlus_StatRocketDropped;
 // Instant hit feedback (NextIG's rifle, NextSA's sniper). The client's own
 // trace plays the hit sound and marker at the click, and what it said rides
 // the shot's move (DetChargeData). The server's trace still decides the hit,
@@ -6373,6 +6382,84 @@ function IGPlus_EventLog(string S) {
 		$":"$PadNumberToTwoDigits(Level.Second), 'IGPlus');
 }
 
+// Server: a rocket press the client fired and the server didn't. Before this
+// move's weapon step (bAfter false) a press on a move bound to the launcher
+// opens one and notes the server's state; after the step of the move that
+// lets go it closes. No volley of the server's launcher since the press
+// (ST_UT_Eightball.DetLastVolleyTS) while the client's moves said rockets were
+// loaded: one [DET-ROCKET] line. The state at the press says which gate held
+// it: bound=False no binding (shotUnbound), window=False the launcher's
+// window shut (shotRefused, select not over or a switch away), pending = the
+// launcher still coming up here, ready=False the client sent no ready hint,
+// clockLead over the margin (clockHolds), switchAway=True a switch cancelled
+// the load (at release too: a load cancelled on purpose by a switch, as
+// designed, also shows here). Primary fire on the move path only: grenades and input
+// replication are not watched.
+function IGPlus_RocketPressTrack(IGPlus_ServerMove SM, Weapon DetWeapon, bool bFired, bool bPress, bool bAfter) {
+	local ST_UT_Eightball EB;
+	local bool bFiredHere;
+
+	EB = ST_UT_Eightball(FindInventoryType(class'ST_UT_Eightball'));
+	// A press held into death is no shot of this life.
+	if (Health <= 0 || IsInState('Dying')) {
+		IGPlus_RPressTS = 0.0;
+		return;
+	}
+	if (bAfter == false) {
+		if (IGPlus_RPressTS > 0.0) {
+			// Other weapons' charge data means something else (hit or ball verdicts).
+			if (SM.DetWeaponIndex == IGPLUS_DetWEAPON_Eightball)
+				IGPlus_RPressCharge = Max(IGPlus_RPressCharge, SM.DetChargeData);
+			if (bFired == false)
+				IGPlus_RPressRel = IGPlus_RocketPressState(SM, EB, DetWeapon);
+			return;
+		}
+		if (bPress == false || EB == None || SM.DetWeaponIndex != IGPLUS_DetWEAPON_Eightball)
+			return;
+		IGPlus_RPressTS = SM.TimeStamp;
+		IGPlus_RPressCharge = SM.DetChargeData;
+		IGPlus_RPressRel = "";
+		IGPlus_RPressAt = "weapon="$Weapon@"pending="$PendingWeapon@"bound="$(DetWeapon != None)
+			@"ready="$SM.bDetReady@"window="$IGPlus_DetFireWindowOpen(EB, SM.TimeStamp)
+			@"gateMs="$int((SM.TimeStamp - IGPlus_DetWeaponGateTS) * 1000.0 / Level.TimeDilation)
+			@"clockLeadMs="$int(IGPlus_DetFireClockLead * 1000.0 / Level.TimeDilation)
+			@"cooldownMs="$int(EB.DetCooldownRemaining * 1000.0 / Level.TimeDilation)
+			@"switchAway="$EB.DetHasSwitchAwayRequest();
+		if (EB.AmmoType != None)
+			IGPlus_RPressAt = IGPlus_RPressAt@"ammo="$EB.AmmoType.AmmoAmount;
+		return;
+	}
+	if (IGPlus_RPressTS <= 0.0 || bFired)
+		return;
+	bFiredHere = EB != None && EB.DetLastVolleyTS >= IGPlus_RPressTS;
+	if (IGPlus_RPressRel == "") // pressed and let go in one move
+		IGPlus_RPressRel = IGPlus_RocketPressState(SM, EB, DetWeapon);
+	if (bFiredHere == false && IGPlus_RPressCharge > 0 && Health > 0 && IsInState('Dying') == false) {
+		IGPlus_StatRocketDropped++;
+		if (Level.TimeSeconds - IGPlus_RPressLogTS > 0.25 * Level.TimeDilation) {
+			IGPlus_RPressLogTS = Level.TimeSeconds;
+			IGPlus_EventLog("[DET-ROCKET] dropped press"@PlayerReplicationInfo.PlayerName@"step="$IGPlus_RPressTS
+				@"heldMs="$int((SM.TimeStamp - IGPlus_RPressTS) * 1000.0 / Level.TimeDilation)
+				@"clientLoaded="$IGPlus_RPressCharge@"| at press:"@IGPlus_RPressAt
+				@"| at release:"@IGPlus_RPressRel);
+		}
+	}
+	IGPlus_RPressTS = 0.0;
+}
+
+// Server: [DET-ROCKET]'s state at the move that lets go. switchMs: how long
+// before this move's stamp the client's predicted switch away started here.
+function string IGPlus_RocketPressState(IGPlus_ServerMove SM, ST_UT_Eightball EB, Weapon DetWeapon) {
+	local string S;
+
+	S = "weapon="$Weapon@"pending="$PendingWeapon@"bound="$(DetWeapon != None)@"ready="$SM.bDetReady
+		@"window="$(EB != None && IGPlus_DetFireWindowOpen(EB, SM.TimeStamp))
+		@"switchAway="$(EB != None && EB.DetHasSwitchAwayRequest());
+	if (IGPlus_PSActive)
+		S = S@"switchTo="$IGPlus_PSTarget@"switchMs="$int((SM.TimeStamp - IGPlus_PSTS) * 1000.0 / Level.TimeDilation);
+	return S;
+}
+
 // Server: one [DET-SUMMARY] line with this player's counts for the map, when
 // the match ends (UTPure.Tick) or the player's pawn goes (Destroyed: the
 // player left, or the map changed and the engine closed the connections).
@@ -6394,7 +6481,7 @@ function IGPlus_DetLogSummary() {
 	if (IGPlus_bDetStatLogged || PlayerReplicationInfo == None)
 		return;
 	if (IGPlus_DetStatThrows + IGPlus_DetStatRejects + IGPlus_StatShotRefused + IGPlus_StatShotUnbound
-		+ IGPlus_StatSwitchMismatch + IGPlus_StatClockHolds + IGPlus_HitStatShots + IGPlus_HitStatNoData + IGPlus_HitStatNoShot
+		+ IGPlus_StatSwitchMismatch + IGPlus_StatClockHolds + IGPlus_StatRocketDropped + IGPlus_HitStatShots + IGPlus_HitStatNoData + IGPlus_HitStatNoShot
 		+ IGPlus_HitStatEyeUsed + IGPlus_HitStatEyeRefused + IGPlus_HitStatDeadShots == 0)
 		return;
 	if (IGPlus_HitStatEyeUsed > 0)
@@ -6407,6 +6494,7 @@ function IGPlus_DetLogSummary() {
 		@"jumpDropped="$IGPlus_DetStatJumpDropped@"lateSpot="$IGPlus_DetStatLateSpot
 		@"shotRefused="$IGPlus_StatShotRefused@"shotUnbound="$IGPlus_StatShotUnbound
 		@"switchMismatch="$IGPlus_StatSwitchMismatch@"clockHolds="$IGPlus_StatClockHolds
+		@"rocketDropped="$IGPlus_StatRocketDropped
 		@"hitShots="$IGPlus_HitStatShots@"hitNoData="$IGPlus_HitStatNoData
 		@"hitNoDataGap="$IGPlus_HitStatNoDataGap@"hitNoDataNoGap="$IGPlus_HitStatNoDataNoGap
 		@"hitNoShot="$IGPlus_HitStatNoShot@"hitResent="$IGPlus_HitStatResent@"hitBoth="$IGPlus_HitStatBoth
@@ -7117,6 +7205,7 @@ function IGPlus_ApplyServerMove(IGPlus_ServerMove SM) {
 	IGPlus_bMovePress = bDetFirePress || bForceFire;
 	IGPlus_LastFireEndHeld = bFired;
 	IGPlus_LastAltEndHeld = bAltFired;
+	IGPlus_RocketPressTrack(SM, DetWeapon, bFired, bDetFirePress || bForceFire, false);
 
 	// Whole-move dispatch: one weapon step per v3 ServerMove.
 	bDetWholeMove = (DetWeapon != none);
@@ -7187,6 +7276,7 @@ function IGPlus_ApplyServerMove(IGPlus_ServerMove SM) {
 			bAltFire = 0;
 		}
 	}
+	IGPlus_RocketPressTrack(SM, DetWeapon, bFired, false, true);
 
 	// Deterministic translocator: the client's action, before this move's
 	// movement like on the client.
@@ -10909,6 +10999,7 @@ function IGPlus_DetResetWeaponStates() {
 // bKeepWeapons (dying with bEnableAllWeaponTrades): the weapons keep what
 // they were doing for a trade; IGPlus_DetCloseTradeWindow drops it later.
 function IGPlus_DetClearSwitchTrustState(optional bool bKeepWeapons) {
+	IGPlus_RPressTS = 0.0; // a rocket press open at death is not this life's ([DET-ROCKET])
 	IGPlus_DetPrevWeapon = none;
 	IGPlus_DetPrevWeaponUntilTS = 0;
 	IGPlus_DetPrevWeaponStepTS = 0;
