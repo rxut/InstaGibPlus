@@ -12,6 +12,9 @@ var bool IGPlus_bNextMode;
 // of that catch-up is left after this step (ST_FlakSlug.NewExplode).
 var Projectile IGPlus_CatchUpProjectile;
 var float IGPlus_CatchUpLeftMs;
+// Server: the push being handed out is a team launch (IGPlus_TeamLaunch), so a
+// rewound player applies it on its own, not added to the others (UTPlusDummy).
+var bool IGPlus_bTeamLaunchPush;
 
 replication {
 	reliable if (Role == ROLE_Authority)

@@ -36,6 +36,9 @@ var bool ActualWasBlockingPlayers;
 var bool ActualWasProjTarget;
 
 var vector AccumulatedMomentum;
+// Team launches (IGPlus_TeamLaunch) go in one by one, as stock applies each rocket.
+var vector TeamPush[8];
+var int NumTeamPush;
 
 var UTPlusDummy Next;
 
@@ -478,7 +481,10 @@ function TakeDamage(
 ) {
     
     if (bCompActive && Actual != none) {
-        AccumulatedMomentum += Momentum;
+        if (WImp != none && WImp.IGPlus_bTeamLaunchPush && NumTeamPush < ArrayCount(TeamPush))
+            TeamPush[NumTeamPush++] = Momentum;
+        else
+            AccumulatedMomentum += Momentum;
         Actual.TakeDamage(Damage, InstigatedBy, HitLocation, vect(0,0,0), DamageType);
     }
 }
@@ -629,10 +635,13 @@ function CompSwap(UTPlusSnapshot SnapA, UTPlusSnapshot SnapB, float Alpha, float
 	bProjTarget = SnapA.bSnapProjTarget;
 
 	AccumulatedMomentum = vect(0,0,0);
+	NumTeamPush = 0;
 	bCompActive = true;
 }
 
 function CompEnd() {
+    local int i;
+
     IGPlus_CompBase = None;
     if (bCompActive) {
         bCompActive = false;
@@ -659,7 +668,13 @@ function CompEnd() {
                 Actual.AddVelocity(AccumulatedMomentum);
                 AccumulatedMomentum = vect(0,0,0);
             }
+            for (i = 0; i < NumTeamPush; i++) {
+                if (Actual.Mass != 0)
+                    TeamPush[i] = TeamPush[i] / Actual.Mass;
+                Actual.AddVelocity(TeamPush[i]);
+            }
         }
+        NumTeamPush = 0;
     }
 }
 

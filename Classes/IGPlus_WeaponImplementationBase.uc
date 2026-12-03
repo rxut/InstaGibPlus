@@ -195,6 +195,24 @@ function bool CheckRecentExplosions(ST_TranslocatorTarget TTarget, float MaxAge)
     return false;
 }
 
+// NewAssault with friendly fire off: a teammate's rockets and grenades are a
+// team launch. A rewound player then takes each push on its own, as stock
+// does, not added to the others (UTPlusDummy).
+function bool IGPlus_TeamLaunch(Actor Source, Actor Victim) {
+	local Pawn P, Shooter;
+
+	P = Pawn(Victim);
+	if (UTPlusDummy(Victim) != none)
+		P = UTPlusDummy(Victim).Actual;
+	Shooter = Source.Instigator;
+	return P != none && Shooter != none && P != Shooter
+		&& Level.Game != none && Level.Game.IsA('NewAssault')
+		&& TeamGamePlus(Level.Game).FriendlyFireScale <= 0.0
+		&& P.PlayerReplicationInfo != none && Shooter.PlayerReplicationInfo != none
+		&& P.PlayerReplicationInfo.Team == Shooter.PlayerReplicationInfo.Team
+		&& (ST_RocketMk2(Source) != none || ST_UT_SeekingRocket(Source) != none || ST_UT_Grenade(Source) != none);
+}
+
 function EnhancedHurtRadius(
 	Actor  Source,
 	float  DamageAmount,
@@ -217,6 +235,7 @@ function EnhancedHurtRadius(
 	local vector dir;
 	local float ActualDamage, ActualMomentum;
 	local bool bIsInstigator;
+	local bool bTeamLaunch;
 
 	local vector SourceGeoLocation, SourceGeoNormal;
 	local vector VictimGeoLocation, VictimGeoNormal;
@@ -279,6 +298,7 @@ function EnhancedHurtRadius(
 			continue;
 
 		bIsInstigator = (Victim == Source.Instigator);
+		bTeamLaunch = false;
 
 		if (Victim.IsA('StationaryPawn') && WeaponSettings.bEnhancedSplashIgnoreStationaryPawns) {
 			// Revert to legacy handling
@@ -356,6 +376,7 @@ function EnhancedHurtRadius(
 					FClamp((VSize(VictimGeoLocation - SourceGeoLocation) - WeaponSettings.SplashMinDiffractionDistance) / dist, 0.0, 1.0);
 			}
 
+			bTeamLaunch = IGPlus_TeamLaunch(Source, Victim);
 			MomentumDelta = Victim.Location - HitLocation;
 			MomentumDir = Normal(MomentumDelta);
 
@@ -384,6 +405,7 @@ function EnhancedHurtRadius(
 			ActualMomentum = Momentum;
 		}
 
+		IGPlus_bTeamLaunchPush = bTeamLaunch;
 		Victim.TakeDamage(
 			damageScale * ActualDamage,
 			Source.Instigator,
@@ -391,6 +413,7 @@ function EnhancedHurtRadius(
 			(MomentumScale * ActualMomentum * MomentumDir),
 			DamageName
 		);
+		IGPlus_bTeamLaunchPush = false;
 	}
 
 	CollChecker.SetCollision(false, false, false);
@@ -431,6 +454,7 @@ function HurtRadiusWithSelfDamage(
 	local vector dir;
 	local float ActualDamage, ActualMomentum;
 	local bool bIsInstigator;
+	local bool bTeamLaunch;
 
 	if (Source.bHurtEntry)
 		return;
@@ -443,6 +467,7 @@ function HurtRadiusWithSelfDamage(
 
 		bIsInstigator = (Victim == Source.Instigator);
 
+		bTeamLaunch = IGPlus_TeamLaunch(Source, Victim);
 		dir = Victim.Location - HitLocation;
 		dist = FMax(1, VSize(dir));
 		dir = dir / dist;
@@ -459,6 +484,7 @@ function HurtRadiusWithSelfDamage(
 			ActualMomentum = Momentum;
 		}
 
+		IGPlus_bTeamLaunchPush = bTeamLaunch;
 		Victim.TakeDamage(
 			damageScale * ActualDamage,
 			Source.Instigator,
@@ -466,6 +492,7 @@ function HurtRadiusWithSelfDamage(
 			damageScale * ActualMomentum * dir,
 			DamageName
 		);
+		IGPlus_bTeamLaunchPush = false;
 	}
 
 	Source.bHurtEntry = false;
