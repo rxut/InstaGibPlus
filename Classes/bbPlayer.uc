@@ -120,6 +120,21 @@ var float IGPlus_OwnBallTS[2];          // client: when we fired our two newest 
 var ST_ShockProj IGPlus_OwnBalls[2];    // server: our two newest shock balls, newest first (None: that shot made none)
 var string IGPlus_OwnBallEnd[2];        // server, debug data: what ended each of them (ST_ShockProj.IGPlus_NoteEnd)
 var float IGPlus_OwnBallEndTS[2];       // server, debug data: and when, in our move timestamps
+// Server: the path of each of them that exploded on a player, kept for the
+// combo window (ST_ShockRifle.IGPlus_WindowBall). FireTS 0: no such record.
+var float IGPlus_GhostFireTS[2], IGPlus_GhostFireDelta[2], IGPlus_GhostAge[2], IGPlus_GhostFireTime[2];
+var vector IGPlus_GhostFireLoc[2], IGPlus_GhostVel[2];
+var Pawn IGPlus_GhostVictim[2];
+var int IGPlus_GhostDeaths[2];        // that player's deaths then: not on their next life
+var int IGPlus_GhostDmg[2];           // what the ball's own blast then gave them, before any scaling
+// Server: a ball's blast is on us that its owner keeps for the combo window (ST_ShockProj.Explode).
+var bool IGPlus_bBallDmgNote;
+var int IGPlus_BallDmgNote;
+// Server: a ball's damage we already took, off the combo that the window made
+// of it this tick (TakeDamage).
+var int IGPlus_ComboCredit;
+var float IGPlus_ComboCreditTime;
+var Pawn IGPlus_ComboCreditBy;
 var float IGPlus_MoveFrameDelta;        // server: the length of the client's frame the move being run ends in (a shot's move is that one frame)
 // Client demos: what our client draws itself before the server's copy
 // arrives (our own projectiles) is not in a client demo. Those copies are
@@ -5975,6 +5990,47 @@ simulated function IGPlus_NoteOwnBall(ST_ShockProj Ball, float TS) {
 	IGPlus_OwnBallEnd[1] = IGPlus_OwnBallEnd[0];
 	IGPlus_OwnBallEnd[0] = "";
 	IGPlus_OwnBallEndTS[1] = IGPlus_OwnBallEndTS[0];
+	IGPlus_GhostFireTS[1] = IGPlus_GhostFireTS[0];
+	IGPlus_GhostFireDelta[1] = IGPlus_GhostFireDelta[0];
+	IGPlus_GhostAge[1] = IGPlus_GhostAge[0];
+	IGPlus_GhostFireTime[1] = IGPlus_GhostFireTime[0];
+	IGPlus_GhostFireLoc[1] = IGPlus_GhostFireLoc[0];
+	IGPlus_GhostVel[1] = IGPlus_GhostVel[0];
+	IGPlus_GhostVictim[1] = IGPlus_GhostVictim[0];
+	IGPlus_GhostDeaths[1] = IGPlus_GhostDeaths[0];
+	IGPlus_GhostDmg[1] = IGPlus_GhostDmg[0];
+	IGPlus_GhostFireTS[0] = 0.0;
+	IGPlus_GhostVictim[0] = None;
+}
+
+// Server: one of our two newest balls exploded on a player, Age into its
+// flight (ST_ShockProj.IGPlus_GhostNote).
+function IGPlus_NoteOwnBallGhost(ST_ShockProj Ball, float Age, vector Vel, Pawn Victim) {
+	local int i;
+
+	for (i = 0; i < 2; i++)
+		if (IGPlus_OwnBalls[i] == Ball) {
+			IGPlus_GhostFireTS[i] = Ball.IGPlus_FireTS;
+			IGPlus_GhostFireDelta[i] = Ball.IGPlus_FireDelta;
+			IGPlus_GhostAge[i] = Age;
+			IGPlus_GhostFireTime[i] = Ball.IGPlus_FireTime;
+			IGPlus_GhostFireLoc[i] = Ball.IGPlus_FireLoc;
+			IGPlus_GhostVel[i] = Vel;
+			IGPlus_GhostVictim[i] = Victim;
+			IGPlus_GhostDmg[i] = 0;
+			if (Victim.PlayerReplicationInfo != None)
+				IGPlus_GhostDeaths[i] = int(Victim.PlayerReplicationInfo.Deaths);
+		}
+}
+
+// Server: which of our two newest balls this is, if it went on a player (-1: neither).
+function int IGPlus_OwnBallGhostIndex(ST_ShockProj Ball) {
+	local int i;
+
+	for (i = 0; i < 2; i++)
+		if (IGPlus_OwnBalls[i] == Ball && IGPlus_GhostFireTS[i] > 0.0 && IGPlus_GhostVictim[i] != None)
+			return i;
+	return -1;
 }
 
 // Server, debug data: one of our two newest balls ended (ST_ShockProj.IGPlus_NoteEnd).
@@ -13893,6 +13949,18 @@ function TakeDamage( int Damage, Pawn InstigatedBy, Vector HitLocation,
 	}
 
 	bAlreadyDead = (Health <= 0);
+
+	if (IGPlus_bBallDmgNote)
+		IGPlus_BallDmgNote += Damage;
+	// The combo window: this combo is made of a ball that already hit us.
+	// Its push too, by the same share: the ball has pushed us already.
+	if (IGPlus_ComboCredit > 0) {
+		if (InstigatedBy == IGPlus_ComboCreditBy && IGPlus_ComboCreditTime == Level.TimeSeconds && Damage > 0) {
+			momentum *= float(Max(0, Damage - IGPlus_ComboCredit)) / float(Damage);
+			Damage = Max(0, Damage - IGPlus_ComboCredit);
+		}
+		IGPlus_ComboCredit = 0;
+	}
 
 	if (Physics == PHYS_None)
 		SetMovementPhysics();

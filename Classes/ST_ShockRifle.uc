@@ -971,9 +971,19 @@ function TraceFireAt(float Accuracy, rotator AimRot, vector AimLoc, vector DrawO
 			Other = OwnBall;
 			HitLocation = OwnBallLoc;
 			HitNormal = -Normal(EndTrace - StartTrace);
+			// The combo window on a ball still waiting on the player it
+			// touched: it goes off where our screen had it, further on.
+			if (OwnBall.IGPlus_bWindowHeld) {
+				OwnBall.SetCollision(false, false, false);
+				OwnBall.SetLocation(OwnBallLoc);
+			}
 		} else if (bbP.bDrawDebugData) {
 			bbP.ClientDebugMessage("Shock combo (server): our client drew one, not made: the beam is stopped "$int(BeamDist)$"uu out here, before the ball");
 		}
+		OwnBall.IGPlus_bWindowHeld = false;
+		// A stand-in made for the combo window that the beam did not reach.
+		if (Other != OwnBall && OwnBall.IGPlus_bWindowCombo)
+			OwnBall.Destroy();
 	}
 
 	// Against the shooter's own trace, before the damage, as the NextIG
@@ -1002,12 +1012,17 @@ const IGPLUS_VERDICT_SLACK = 4.0;
 // on this beam within IGPLUS_VERDICT_SLACK. None: our client drew a combo
 // that we can't make.
 function ST_ShockProj IGPlus_VerdictBall(bbPlayer P, vector Start, vector Dir, out vector Loc) {
-	local ST_ShockProj B;
+	local ST_ShockProj B, W;
 	local string Why;
 
 	B = P.IGPlus_OwnBalls[P.IGPlus_OwnBallVerdict - 2];
 	if (B == None || B.bDeleteMe || (B.IGPlus_bTouchHold && B.IGPlus_OwnerSeesBall(P, Loc) == false)) {
 		// Gone, or it waits on something it touched before this beam left.
+		// The combo window: it went on a player the owner's screen did not
+		// have there yet, and this beam left soon enough after.
+		W = IGPlus_WindowBall(P, P.IGPlus_OwnBallVerdict - 2, B, Start, Dir, Loc);
+		if (W != None)
+			return W;
 		if (P.bDrawDebugData)
 			Why = P.IGPlus_OwnBallGoneText(P.IGPlus_OwnBallVerdict - 2);
 	} else if (B.IGPlus_OwnerSeesBall(P, Loc) == false)
@@ -1020,6 +1035,152 @@ function ST_ShockProj IGPlus_VerdictBall(bbPlayer P, vector Start, vector Dir, o
 	if (P.bDrawDebugData)
 		P.ClientDebugMessage("Shock combo (server): our client drew one, not made: "$Why);
 	return None;
+}
+
+// The longest the combo window stays open after a ball's touch, real seconds.
+// The shooter's ping bounds it too: past a ping their screen shows the touch.
+const IGPLUS_COMBO_WINDOW = 0.1;
+
+// Server: the combo window. The owner's ball i exploded on a player (or still
+// waits on them, B), and the owner's client says this beam set it off. The
+// owner draws other players about a ping behind where we have them, so on
+// that screen the ball can fly on past a player who had not got there yet,
+// and a beam on it shows a combo. For a beam that left within the window
+// after the touch, the combo is made: where the owner's screen had the ball,
+// if no wall is on the way there, the beam passes through it, and the player
+// it went on is not on it with everyone where this beam's rewind has them
+// (the owner's own view: a touch there the owner's client saw too). An
+// exploded ball is gone, so a new one stands in for the blast, and the ball's
+// damage that player already took comes off the combo's (bbPlayer.TakeDamage).
+function ST_ShockProj IGPlus_WindowBall(bbPlayer P, int i, ST_ShockProj B, vector Start, vector Dir, out vector Loc) {
+	local float FireTS, FireDelta, TouchAge, Age, Window, FireTime, Live;
+	local vector FireLoc, Vel, TouchLoc, VLoc, PathStart, PathDir;
+	local Pawn Victim;
+	local UTPlusDummy D;
+	local ST_ShockProj W;
+	local bool bHeld, bOn;
+	local float BR, BH, PathLen;
+	local int Deaths;
+
+	if (WImp == None || P.zzUTPure == None || P.PlayerReplicationInfo == None)
+		return None;
+	bHeld = B != None && B.bDeleteMe == false;
+	if (bHeld) {
+		// Still waiting on what it touched: nothing exploded yet.
+		FireTS = B.IGPlus_FireTS;
+		FireDelta = B.IGPlus_FireDelta;
+		TouchAge = B.IGPlus_WallAge;
+		FireTime = B.IGPlus_FireTime;
+		FireLoc = B.IGPlus_FireLoc;
+		Vel = B.IGPlus_HeldVel;
+		Victim = Pawn(B.IGPlus_HeldTouch);
+		if (Victim != None && Victim.PlayerReplicationInfo != None)
+			Deaths = int(Victim.PlayerReplicationInfo.Deaths);
+	} else {
+		FireTS = P.IGPlus_GhostFireTS[i];
+		FireDelta = P.IGPlus_GhostFireDelta[i];
+		TouchAge = P.IGPlus_GhostAge[i];
+		FireTime = P.IGPlus_GhostFireTime[i];
+		FireLoc = P.IGPlus_GhostFireLoc[i];
+		Vel = P.IGPlus_GhostVel[i];
+		Victim = P.IGPlus_GhostVictim[i];
+		Deaths = P.IGPlus_GhostDeaths[i];
+	}
+	// Not on a ball that killed them, nor on their next life, nor on a bot
+	// (its ball damage can't be taken off the combo: bbPlayer.TakeDamage).
+	if (FireTS <= 0.0 || bbPlayer(Victim) == None || Victim.bDeleteMe || VSize(Vel) < 1.0
+		|| Victim.PlayerReplicationInfo == None || Victim.Health <= 0
+		|| int(Victim.PlayerReplicationInfo.Deaths) != Deaths)
+		return None;
+	Window = FMin(0.001 * P.PlayerReplicationInfo.Ping, IGPLUS_COMBO_WINDOW) * Level.TimeDilation;
+	// The ball's age on the owner's clock, bound to 0.2 s around our own as
+	// for a live ball (ST_ShockProj.IGPlus_OwnerSeesBall).
+	Live = Level.TimeSeconds - FireTime;
+	Age = FClamp(P.CurrentTimeStamp - FireTS + FireDelta - P.IGPlus_MoveFrameDelta, FMax(0.0, Live - 0.2), Live + 0.2);
+	if (Age > TouchAge + Window)
+		return None;
+	// And by our own clock: the owner's moves run a packet's wobble and the
+	// Adaptive Buffering delay behind the ball here, not more. A client that
+	// holds its move stamps back can't keep the window open with that.
+	if (Live - Age > (0.06 + 0.001 * P.IGPlus_ABDelayMs) * Level.TimeDilation)
+		return None;
+	Loc = FireLoc + Vel * Age;
+	TouchLoc = FireLoc + Vel * TouchAge;
+	BR = class'ST_ShockProj'.default.CollisionRadius;
+	BH = class'ST_ShockProj'.default.CollisionHeight;
+	// The owner's own ball stops at a wall, a door or a lift on its way on.
+	if (Age > TouchAge && IGPlus_WindowPathClear(TouchLoc, Loc, BR, BH) == false)
+		return None;
+	if (class'ST_Translocator'.static.IGPlus_RayHitsCylinder(Start, Dir, 10000.0, Loc,
+			BR + IGPLUS_VERDICT_SLACK, BH + IGPLUS_VERDICT_SLACK) == false)
+		return None;
+
+	// The owner's view: everyone where this beam's rewind has them. The
+	// ball's way there from a window before the touch (they may run from the
+	// owner, and stand short of the touch on that screen): a ball that went
+	// through them there, the owner's client saw touch them too.
+	P.zzUTPure.CompensateFor(int(IGPlus_WeaponImplementationBase(WImp).IGPlus_GetHitscanRewindMs(P)), P, true, true);
+	D = P.zzUTPure.FindDummy(Victim);
+	VLoc = Victim.Location;
+	if (D != None && D.bCompActive)
+		VLoc = D.Location;
+	PathStart = FireLoc + Vel * FMax(0.0, TouchAge - Window);
+	PathLen = VSize(Loc - PathStart);
+	if (PathLen > 0.1) {
+		PathDir = (Loc - PathStart) / PathLen;
+		bOn = class'ST_Translocator'.static.IGPlus_RayHitsCylinder(PathStart, PathDir, PathLen, VLoc,
+			Victim.CollisionRadius + BR, Victim.CollisionHeight + BH);
+	} else {
+		bOn = class'ST_Translocator'.static.IGPlus_RayHitsCylinder(Loc, vect(1,0,0), 0.1, VLoc,
+			Victim.CollisionRadius + BR, Victim.CollisionHeight + BH);
+	}
+	P.zzUTPure.EndCompensation();
+	if (bOn) {
+		if (P.bDrawDebugData)
+			P.ClientDebugMessage("Shock combo (server): window not used, on our screen the ball was on "$class'ST_ShockProj'.static.IGPlus_ActorName(Victim)$" too");
+		return None;
+	}
+
+	if (bHeld) {
+		// The waiting ball itself, which has done no damage yet. If the beam
+		// gets to where the owner's screen had it, it goes off there (TraceFireAt).
+		W = B;
+		W.IGPlus_bWindowHeld = true;
+	} else {
+		W = Spawn(class'ST_ShockProjWindow', P, , Loc, rotator(Vel));
+		if (W == None || W.bDeleteMe)
+			return None;
+		W.Instigator = P;
+		// The ball's own damage is done: it comes off the blast's (SuperExplosion).
+		W.IGPlus_WindowVictim = Victim;
+		W.IGPlus_WindowCredit = P.IGPlus_GhostDmg[i];
+		Loc = W.Location;
+		// One combo a ball.
+		P.IGPlus_GhostFireTS[i] = 0.0;
+		P.IGPlus_GhostVictim[i] = None;
+	}
+	Log("[COMBO-WINDOW]"@P.PlayerReplicationInfo.PlayerName@"ball on"@class'ST_ShockProj'.static.IGPlus_ActorName(Victim)
+		@int((Age - TouchAge) * 1000.0 / Level.TimeDilation)$"ms before the beam, held="$bHeld
+		@"windowMs="$int(Window * 1000.0 / Level.TimeDilation)@"ballToVictim="$int(VSize(Loc - Victim.Location))
+		@"credit="$W.IGPlus_WindowCredit@"t="$Level.TimeSeconds, 'IGPlus');
+	if (P.bDrawDebugData)
+		P.ClientDebugMessage("Shock combo (server): our ball had gone on "$class'ST_ShockProj'.static.IGPlus_ActorName(Victim)@int((Age - TouchAge) * 1000.0 / Level.TimeDilation)
+			$"ms before this beam, inside the window: made where our screen had it");
+	return W;
+}
+
+// Server: nothing that stops a ball between A and B: the level, a door, a lift.
+function bool IGPlus_WindowPathClear(vector A, vector B, float BR, float BH) {
+	local Actor Hit;
+	local vector HL, HN, Extent;
+
+	Extent.X = BR;
+	Extent.Y = BR;
+	Extent.Z = BH;
+	foreach TraceActors(class'Actor', Hit, HL, HN, B, A, Extent)
+		if (Hit == Level || Mover(Hit) != None)
+			return false;
+	return true;
 }
 
 function ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vector X, Vector Y, Vector Z)

@@ -29,6 +29,10 @@ var vector IGPlus_HeldTouchLoc; // server: where that was at the touch
 var vector IGPlus_HeldHitLoc; // server: where it was touched
 var bool IGPlus_bTouched;     // client: on our screen it touched something the server's ball dies on
 var vector IGPlus_TouchFrom;  // client: its path is tested for that from here (IGPlus_ClientTouchCheck)
+var bool IGPlus_bWindowCombo; // server: made for a combo on a ball that had exploded on a player (ST_ShockRifle.IGPlus_WindowBall)
+var Pawn IGPlus_WindowVictim; // server: that player, who took the ball's damage already
+var int IGPlus_WindowCredit;  // server: how much that was, before any scaling
+var bool IGPlus_bWindowHeld;  // server: the combo window names this ball, still waiting on the player it touched (ST_ShockRifle.TraceFireAt)
 var string IGPlus_EndWhat;    // server, debug data: what ended it, for its owner's log (IGPlus_NoteEnd)
 var Pawn IGPlus_ComboBy;      // server: whose beam set off SuperExplosion
 var float IGPlus_FireTS;      // server: the owner's move timestamp at the shot
@@ -453,7 +457,33 @@ function IGPlus_TouchExplode() {
 		bCollideWorld = bOldCollideWorld;
 	}
 	IGPlus_WallHoldTime = 0.0;
+	IGPlus_GhostNote(IGPlus_HeldTouch, IGPlus_WallAge * Speed);
 	Explode(IGPlus_HeldHitLoc + Shift, HitNormal);
+}
+
+// Server: this ball explodes on a player, Flight units into its flight. Its
+// owner sees that player about a ping behind where we have them, so on the
+// owner's screen the ball may fly on and take a beam. The owner keeps its
+// path for a beam fired that soon after (ST_ShockRifle.IGPlus_WindowBall).
+// The same conditions as a wait for the owner's moves (IGPlus_StartHold),
+// and only on a human player: a bot's hits can't be taken off a combo.
+function IGPlus_GhostNote(Actor Other, float Flight) {
+	local bbPlayer P;
+	local vector Vel;
+
+	P = bbPlayer(Instigator);
+	if (Level.NetMode == NM_Client || P == None || bbPlayer(Other) == None || Pawn(Other).PlayerReplicationInfo == None
+		|| P.RemoteRole != ROLE_AutonomousProxy || P.zzUTPure == None || P.IGPlus_EnableInputReplication
+		|| GetWeaponSettings() == None || GetWeaponSettings().bEnablePingCompensation == false
+		|| P.IGPlus_PredictiveShockCombos() == false
+		|| IGPlus_FireTS <= 0.0 || Speed <= 0.0 || IGPlus_FireLiftLead != vect(0,0,0) || IGPlus_bLiftShot)
+		return;
+	Vel = IGPlus_FlightVel();
+	if (VSize(Vel) < 1.0)
+		Vel = IGPlus_HeldVel;
+	if (VSize(Vel) < 1.0)
+		return;
+	P.IGPlus_NoteOwnBallGhost(self, Flight / Speed, Vel, Pawn(Other));
 }
 
 // Debug data: a player's name, any other actor's class.
@@ -557,6 +587,9 @@ auto state Flying {
 			return;
 		}
 		IGPlus_NoteEnd("it hit ", Other);
+		// Where the two first overlap on this tick's way, as a wait takes it (IGPlus_TouchWait).
+		IGPlus_GhostNote(Other, VSize(OldLocation + (Location - OldLocation) * IGPlus_TouchFraction(OldLocation, Location, Other.Location,
+			CollisionRadius + Other.CollisionRadius, CollisionHeight + Other.CollisionHeight) - IGPlus_FireLoc));
 		Explode(HitLocation, Normal(HitLocation - Other.Location));
 	}
 }
@@ -619,6 +652,9 @@ function bool IGPlus_OwnerSeesBall(bbPlayer P, out vector Loc) {
 
 	Loc = Location;
 	bSeen = true;
+	// Stands where the owner's screen had the ball it replaces.
+	if (IGPlus_bWindowCombo)
+		return true;
 	// Input replication stamps a packet's inputs with its newest time: test live.
 	if (P.IGPlus_EnableInputReplication == false) {
 		Live = Level.TimeSeconds - IGPlus_FireTime;
@@ -766,6 +802,13 @@ function SuperExplosion() {
 		DiscOwner = None;
 	}
 
+	// The combo window: one combo's worth in all for who the ball went on.
+	if (IGPlus_bWindowCombo && bbPlayer(IGPlus_WindowVictim) != None && IGPlus_WindowVictim.Health > 0) {
+		bbPlayer(IGPlus_WindowVictim).IGPlus_ComboCredit = IGPlus_WindowCredit;
+		bbPlayer(IGPlus_WindowVictim).IGPlus_ComboCreditBy = Instigator;
+		bbPlayer(IGPlus_WindowVictim).IGPlus_ComboCreditTime = Level.TimeSeconds;
+	}
+
 	if (WImp.WeaponSettings.bEnableEnhancedSplashShockCombo) {
 		WImp.EnhancedHurtRadius(
 			self,
@@ -785,6 +828,9 @@ function SuperExplosion() {
 
 	if (RewindMs > 0)
 		PureRef.EndCompensation();
+	// Out of the blast after all: the credit is for this blast only.
+	if (bbPlayer(IGPlus_WindowVictim) != None)
+		bbPlayer(IGPlus_WindowVictim).IGPlus_ComboCredit = 0;
 
 	if (DiscOwner != None) {
 		DiscOwner.IGPlus_SKComboDisc = false;
@@ -814,7 +860,8 @@ function SuperExplosion() {
 }
 
 function Explode(vector HitLocation,vector HitNormal) {
-	local bbPlayer bbP;
+	local bbPlayer bbP, Own, Hit;
+	local int Ghost;
 
 	PlaySound(ImpactSound, SLOT_Misc, 0.5,,, 0.5+FRand());
 	// Predicted self-knockback: its age is its travel over its speed.
@@ -823,6 +870,18 @@ function Explode(vector HitLocation,vector HitNormal) {
 		bbP.IGPlus_SKBeginCapture();
 	else
 		bbP = none;
+	// On a player, kept for the combo window (IGPlus_GhostNote): what this
+	// blast gives them comes off a combo made of this ball later.
+	Own = bbPlayer(Instigator);
+	Ghost = -1;
+	if (Own != None && Level.NetMode != NM_Client)
+		Ghost = Own.IGPlus_OwnBallGhostIndex(self);
+	if (Ghost >= 0)
+		Hit = bbPlayer(Own.IGPlus_GhostVictim[Ghost]);
+	if (Hit != None) {
+		Hit.IGPlus_BallDmgNote = 0;
+		Hit.IGPlus_bBallDmgNote = true;
+	}
 	if (WImp.WeaponSettings.bEnableEnhancedSplashShockProjectile) {
 		WImp.EnhancedHurtRadius(
 			self,
@@ -838,6 +897,10 @@ function Explode(vector HitLocation,vector HitNormal) {
 			MyDamageType,
 			WImp.WeaponSettings.ShockProjectileMomentum * MomentumTransfer,
 			Location);
+	}
+	if (Hit != None) {
+		Hit.IGPlus_bBallDmgNote = false;
+		Own.IGPlus_GhostDmg[Ghost] = Hit.IGPlus_BallDmgNote;
 	}
 	if (bbP != none)
 		bbP.IGPlus_SKEndCaptureFor(self, IGPlus_FireTS + VSize(Location - IGPlus_FireLoc) / Speed, Location);
