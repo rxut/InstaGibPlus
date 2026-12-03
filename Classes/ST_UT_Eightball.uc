@@ -1077,8 +1077,14 @@ simulated function HandleDetClientLoadedFire(bool bAlt, int NumRockets, optional
 		DetCancelDeterministicLoad(false);
 		return;
 	}
-	if (bbPlayer(Owner) != none)
+	if (bbPlayer(Owner) != none) {
 		bbPlayer(Owner).IGPlus_DetClientShotTS = Level.TimeSeconds;
+		// Loaded on a release: its move gets a copy (bbPlayer.SendSavedMove).
+		// 8: grenades.
+		bbPlayer(Owner).IGPlus_RocketRelCopy = Clamp(NumRockets, 1, 6);
+		if (bAlt)
+			bbPlayer(Owner).IGPlus_RocketRelCopy += 8;
+	}
 	DetNoteVolley(Level.TimeSeconds, NumRockets);
 
 	// Primary-only: if authoritative auto-fire interrupts during rotate,

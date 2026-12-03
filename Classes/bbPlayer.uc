@@ -618,6 +618,12 @@ var float IGPlus_ShotGap;
 var float IGPlus_ShotCopyTS, IGPlus_ShotCopyFrameTS;
 var int IGPlus_ShotCopyView, IGPlus_ShotCopyData, IGPlus_ShotCopyPRT;
 var float IGPlus_LastMoveSendTS; // client: the frame of the last move call
+// Client: our launcher fired a loaded volley on the release this frame (its
+// rockets, +8 for grenades, 0: none). The release's move gets a copy too:
+// lost, with a switch right behind it, the server would never hear of the
+// release and cancel the load.
+var int IGPlus_RocketRelCopy;
+var int IGPlus_StatRocketResent; // server: volleys run from that copy
 var int IGPlus_HitStatResent; // server: shots run from their copy
 var int IGPlus_MoveCharge;
 var bool IGPlus_bMovePress;
@@ -6537,7 +6543,7 @@ function IGPlus_DetLogSummary() {
 	if (IGPlus_bDetStatLogged || PlayerReplicationInfo == None)
 		return;
 	if (IGPlus_DetStatThrows + IGPlus_DetStatRejects + IGPlus_StatShotRefused + IGPlus_StatShotUnbound
-		+ IGPlus_StatSwitchMismatch + IGPlus_StatClockHolds + IGPlus_StatRocketDropped + IGPlus_HitStatShots + IGPlus_HitStatNoData + IGPlus_HitStatNoShot
+		+ IGPlus_StatSwitchMismatch + IGPlus_StatClockHolds + IGPlus_StatRocketDropped + IGPlus_StatRocketResent + IGPlus_HitStatShots + IGPlus_HitStatNoData + IGPlus_HitStatNoShot
 		+ IGPlus_HitStatEyeUsed + IGPlus_HitStatEyeRefused + IGPlus_HitStatDeadShots == 0)
 		return;
 	if (IGPlus_HitStatEyeUsed > 0)
@@ -6550,7 +6556,7 @@ function IGPlus_DetLogSummary() {
 		@"jumpDropped="$IGPlus_DetStatJumpDropped@"lateSpot="$IGPlus_DetStatLateSpot
 		@"shotRefused="$IGPlus_StatShotRefused@"shotUnbound="$IGPlus_StatShotUnbound
 		@"switchMismatch="$IGPlus_StatSwitchMismatch@"clockHolds="$IGPlus_StatClockHolds
-		@"rocketDropped="$IGPlus_StatRocketDropped
+		@"rocketDropped="$IGPlus_StatRocketDropped@"rocketResent="$IGPlus_StatRocketResent
 		@"hitShots="$IGPlus_HitStatShots@"hitNoData="$IGPlus_HitStatNoData
 		@"hitNoDataGap="$IGPlus_HitStatNoDataGap@"hitNoDataNoGap="$IGPlus_HitStatNoDataNoGap
 		@"hitNoShot="$IGPlus_HitStatNoShot@"hitResent="$IGPlus_HitStatResent@"hitBoth="$IGPlus_HitStatBoth
@@ -8580,8 +8586,9 @@ function xxServerDetRedoMore(float OlderTS, int OlderData, optional float SpotTS
 	IGPlus_DetRedoMoreSpot.Z = SpotZ;
 }
 
-// Client to server, in a frame without a move call: the last hitscan shot
-// (SendSavedMove). Kept for the move that follows, like xxServerDetRedoMore.
+// Client to server, in a frame without a move call: the last hitscan shot,
+// or the launcher's last release (SendSavedMove). Kept for the move that
+// follows, like xxServerDetRedoMore.
 function xxServerShotCopy(float TS, int View, int Data, int PRT) {
 	IGPlus_ShotCopyTS = TS;
 	IGPlus_ShotCopyView = View;
@@ -8593,10 +8600,29 @@ function xxServerShotCopy(float TS, int View, int Data, int PRT) {
 // fire clock keeps the next move's held button from firing it again.
 function IGPlus_RunShotCopy(IGPlus_ServerMove SM) {
 	local Weapon W;
+	local ST_UT_Eightball EB;
 	local rotator View;
 	local int Verdict;
+	local float VolleyTS;
 
 	W = IGPlus_DetResolveBoundWeapon((SM.ShotCopyData >> 12) & 7, true);
+	// The launcher's release, rockets or grenades (8): for a load we still
+	// hold. We time the load and count it ourselves, the copy can only lower
+	// the count.
+	EB = ST_UT_Eightball(W);
+	if (EB != None) {
+		if (((SM.ShotCopyData & 8) == 0 && EB.bDetWasFireHeld) || ((SM.ShotCopyData & 8) != 0 && EB.bDetWasAltHeld)) {
+			View.Pitch = SM.ShotCopyView >>> 16;
+			View.Yaw = SM.ShotCopyView & 0xFFFF;
+			VolleyTS = EB.DetLastVolleyTS;
+			IGPlus_DetProcessStep(EB, SM.ShotCopyTS, View, Location, false, (SM.ShotCopyData & 16) != 0, false, false, true,
+				IGPlus_DetFireClockOK(), SM.ShotCopyData & 7, false, false);
+			// A volley notes the running move's time, not the step's.
+			if (EB.DetLastVolleyTS != VolleyTS)
+				IGPlus_StatRocketResent++;
+		}
+		return;
+	}
 	if (ST_SuperShockRifle(W) == None && ST_SniperRifle(W) == None && SDOM_ShockRifle(W) == None)
 		return;
 	Verdict = SM.ShotCopyData & 0xF;
@@ -12592,6 +12618,21 @@ function SendSavedMove(IGPlus_SavedMove Move, optional IGPlus_SavedMove OldMove)
 		IGPlus_ShotCopyData = (Move.DetChargeData & 0xF) | ((Move.IGPlus_ShotEye & 0xFF) << 4)
 			| ((Move.DetWeaponIndex & 7) << 12);
 		IGPlus_ShotCopyPRT = PRTData;
+	}
+	// The launcher's volley on a release: the same, with what it loaded
+	// (8: grenades, 16: rockets with the other button held, a tight volley).
+	if (IGPlus_RocketRelCopy > 0) {
+		if (Move.DetWeaponIndex == IGPLUS_DetWEAPON_Eightball
+			&& ((IGPlus_RocketRelCopy >= 8 && Move.bAltFire == false) || (IGPlus_RocketRelCopy < 8 && Move.bFire == false))) {
+			IGPlus_ShotCopyTS = Move.TimeStamp;
+			IGPlus_ShotCopyFrameTS = Level.TimeSeconds;
+			IGPlus_ShotCopyView = ViewPacked;
+			IGPlus_ShotCopyData = (Move.DetChargeData & 7) | (IGPlus_RocketRelCopy & 8) | ((Move.DetWeaponIndex & 7) << 12);
+			if (IGPlus_RocketRelCopy < 8 && Move.bAltFire)
+				IGPlus_ShotCopyData = IGPlus_ShotCopyData | 16;
+			IGPlus_ShotCopyPRT = 0;
+		}
+		IGPlus_RocketRelCopy = 0;
 	}
 }
 
