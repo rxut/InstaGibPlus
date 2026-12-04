@@ -493,6 +493,10 @@ var Actor IGPlus_DbgLastBase;               // debug: base before the last chang
 // line that is sent says how many were cut (ClientDebugMessage).
 const IGPLUS_DEBUG_BYTES = 2000.0;
 const IGPLUS_DEBUG_LINE_BYTES = 20;          // counted for a line on top of its text
+// One call drops its string past about 490 bytes, and a string with any
+// character past ASCII goes at 2 bytes a character (Hit check lines naming a
+// player with such a name never arrived). Longer lines go in pieces.
+const IGPLUS_DEBUG_RPC_BYTES = 440;
 var float IGPlus_DebugRoom, IGPlus_DebugRoomTS;
 var int IGPlus_DebugCut;
 var float IGPlus_DebugCutTS;                 // when the last "not sent" line went out
@@ -3020,14 +3024,15 @@ function string IGPlus_PRTDebugTail() {
 // written as it is.
 function ClientDebugMessage(coerce string S, optional name Type, optional bool bBeep) {
 	local string Cut;
-	local int Cost;
+	local int Cost, Bytes, Piece;
 
 	if (Role == ROLE_Authority && RemoteRole == ROLE_AutonomousProxy) {
 		if (bDrawDebugData == false)
 			return;
+		Bytes = IGPlus_DebugBytes(S);
 		// The line that says how many were cut: once a second at most, and
 		// counted like any other.
-		Cost = Len(S) + IGPLUS_DEBUG_LINE_BYTES;
+		Cost = Bytes + IGPLUS_DEBUG_LINE_BYTES;
 		if (IGPlus_DebugCut > 0 && Abs(Level.TimeSeconds - IGPlus_DebugCutTS) >= Level.TimeDilation) {
 			Cut = IGPlus_DebugCut@"debug lines not sent before the next one: over"@int(IGPLUS_DEBUG_BYTES)@"bytes a second";
 			Cost += Len(Cut) + IGPLUS_DEBUG_LINE_BYTES;
@@ -3041,8 +3046,26 @@ function ClientDebugMessage(coerce string S, optional name Type, optional bool b
 			IGPlus_DebugCut = 0;
 			IGPlus_DebugCutTS = Level.TimeSeconds;
 		}
+		if (Bytes > IGPLUS_DEBUG_RPC_BYTES) {
+			Piece = IGPLUS_DEBUG_RPC_BYTES * Len(S) / Bytes - 8;
+			while (Len(S) > Piece) {
+				IGPlus_ClientDebugLine(Left(S, Piece), Type, bBeep);
+				bBeep = false;
+				S = "(cont.)"@Mid(S, Piece);
+			}
+		}
 	}
 	IGPlus_ClientDebugLine(S, Type, bBeep);
+}
+
+// What a string costs in one call: 1 byte a character, 2 if any is past ASCII.
+static function int IGPlus_DebugBytes(string S) {
+	local int i;
+
+	for (i = 0; i < Len(S); ++i)
+		if (Asc(Mid(S, i, 1)) > 127)
+			return 2 * Len(S);
+	return Len(S);
 }
 
 function IGPlus_ClientDebugLine(coerce string S, optional name Type, optional bool bBeep) {
