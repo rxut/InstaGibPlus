@@ -24,6 +24,10 @@ var int CompTickA, CompTickB;
 // The last rewind pointed at a moment in which the player could not be hit,
 // and the first snapshot in which they could was taken (CompSwap).
 var bool bCompFirstHittable;
+// The last rewind: the server time of the moment they were put back to, and
+// whether they were in the air in it (bbPlayer.TraceShot, a late team push).
+var float CompTime;
+var bool bCompAir;
 // A rewind by a tick position (CompStartTick). A client with Tick
 // Interpolation knows no holds, it draws between the updates it got. So the
 // held mark is left out. And the spots it got are in quarters of a unit, so
@@ -599,6 +603,13 @@ function CompSwap(UTPlusSnapshot SnapA, UTPlusSnapshot SnapB, float Alpha, float
 		// Direct snap to SnapA
 		TargetLoc = LocA;
 		TargetVel = SnapA.Vel;
+	}
+
+	CompTime = SnapA.ServerTimeStamp + CompCarry;
+	bCompAir = SnapA.bAir;
+	if (SnapB != None && Alpha != -1.0 && (SnapA.bHeld == false || bCompTick)) {
+		CompTime = SnapA.ServerTimeStamp + (SnapB.ServerTimeStamp - SnapA.ServerTimeStamp) * FClamp(Alpha, 0.0, 1.0);
+		bCompAir = SnapA.bAir && SnapB.bAir;
 	}
 
 	if (SnapA.bBasedOnMover && IGPlus_CompBase == SnapA.BaseMover) {

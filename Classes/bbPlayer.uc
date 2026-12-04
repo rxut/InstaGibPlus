@@ -997,6 +997,15 @@ var vector IGPlus_SKCaptured;
 // Server: a hit on our rewound copy, which takes the push to give it at the end
 // of the rewind (UTPlusDummy.CompEnd).
 var UTPlusDummy IGPlus_PushHolder;
+// Server, our last TraceShot: the player it hit on a rewound copy, how long
+// ago the moment of that copy was, and whether they were in the air in it.
+var Pawn IGPlus_ShotRewound;
+var float IGPlus_ShotRewoundSec;
+var bool IGPlus_ShotRewoundAir;
+// Server: the push we take now was aimed at us this long ago on a teammate's
+// screen (ST_ImpactHammer, a team launch). ServerAddMomentum moves us on by
+// the push over that time, so the launch is the one that screen saw.
+var float IGPlus_PushLateSec;
 var float IGPlus_DamageEvent_PrevHealth;
 var bool IGPlus_DamageEvent_ShowOnDeath;
 
@@ -10271,6 +10280,7 @@ function Actor TraceShot(out vector HitLocation, out vector HitNormal, vector En
 		bSProjBlocks = GetWeaponSettings().ShockProjectileBlockBullets;
 
 	bWeaponShock = (Weapon != none && Weapon.IsA('ShockRifle'));
+	IGPlus_ShotRewound = none;
 
 	if (WS != none && WS.bEnablePingCompensation && zzUTPure != None)
 	{
@@ -10290,6 +10300,9 @@ function Actor TraceShot(out vector HitLocation, out vector HitNormal, vector En
 					if (D != none && D.Actual != none && D.Actual != self) {
 						if (D.AdjustHitLocation(HitLocation, EndTrace - StartTrace)) {
 							Other = D.Actual;
+							IGPlus_ShotRewound = D.Actual;
+							IGPlus_ShotRewoundSec = Level.TimeSeconds - D.CompTime;
+							IGPlus_ShotRewoundAir = D.bCompAir;
 							break;
 						}
 					}
@@ -14010,6 +14023,9 @@ function ServerAddMomentum(vector Momentum) {
 	if (Physics == PHYS_Walking)
 		Momentum.Z = FMax(Momentum.Z, 0.4 * VSize(Momentum));
 	Super.AddVelocity(Momentum);
+	// A late team push: the way it would have carried us, along any wall met.
+	if (IGPlus_PushLateSec > 0.0 && Velocity != OldVelocity)
+		MoveSmooth((Velocity - OldVelocity) * IGPlus_PushLateSec);
 
 	if (IGPlus_PushSafeAim && Velocity != OldVelocity)
 		IGPlus_PSANotePush(Velocity - OldVelocity);
