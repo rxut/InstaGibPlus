@@ -994,6 +994,9 @@ var bool IGPlus_SKCapturing;
 var bool IGPlus_SKComboDisc;        // server: our own combo going off, our disc's push comes after (IGPlus_SKComboOnDisc)
 var bool IGPlus_SKCapturedHit;
 var vector IGPlus_SKCaptured;
+// Server: a hit on our rewound copy, which takes the push to give it at the end
+// of the rewind (UTPlusDummy.CompEnd).
+var UTPlusDummy IGPlus_PushHolder;
 var float IGPlus_DamageEvent_PrevHealth;
 var bool IGPlus_DamageEvent_ShowOnDeath;
 
@@ -14206,6 +14209,8 @@ function TakeDamage( int Damage, Pawn InstigatedBy, Vector HitLocation,
 		// Own predicted rocket: the push goes onto the move timeline instead.
 		IGPlus_SKCaptured += momentum;
 		IGPlus_SKCapturedHit = true;
+	} else if (IGPlus_PushHolder != none) {
+		IGPlus_PushHolder.IGPlus_HoldPush(momentum);
 	} else {
 		ServerAddMomentum(momentum);
 	}

@@ -480,13 +480,31 @@ function TakeDamage(
     name DamageType
 ) {
     
+    local bbPlayer P;
+
     if (bCompActive && Actual != none) {
-        if (WImp != none && WImp.IGPlus_bTeamLaunchPush && NumTeamPush < ArrayCount(TeamPush))
-            TeamPush[NumTeamPush++] = Momentum;
-        else
-            AccumulatedMomentum += Momentum;
-        Actual.TakeDamage(Damage, InstigatedBy, HitLocation, vect(0,0,0), DamageType);
+        P = bbPlayer(Actual);
+        if (P != none) {
+            // The push goes through the damage mutators too (spawn protection),
+            // then bbPlayer hands it back to IGPlus_HoldPush.
+            P.IGPlus_PushHolder = self;
+            Actual.TakeDamage(Damage, InstigatedBy, HitLocation, Momentum, DamageType);
+            P.IGPlus_PushHolder = none;
+        } else {
+            if (Actual.Mass != 0)
+                Momentum = Momentum / Actual.Mass;
+            IGPlus_HoldPush(Momentum);
+            Actual.TakeDamage(Damage, InstigatedBy, HitLocation, vect(0,0,0), DamageType);
+        }
     }
+}
+
+// Push is a velocity change, already divided by Mass. It goes in at CompEnd.
+function IGPlus_HoldPush(vector Push) {
+    if (WImp != none && WImp.IGPlus_bTeamLaunchPush && NumTeamPush < ArrayCount(TeamPush))
+        TeamPush[NumTeamPush++] = Push;
+    else
+        AccumulatedMomentum += Push;
 }
 
 // The first snapshot after From in which the player could be hit.
@@ -663,16 +681,11 @@ function CompEnd() {
             
             // Apply all accumulated momentum at once
             if (AccumulatedMomentum != vect(0,0,0)) {
-                if (Actual.Mass != 0)
-                    AccumulatedMomentum = AccumulatedMomentum / Actual.Mass;
                 Actual.AddVelocity(AccumulatedMomentum);
                 AccumulatedMomentum = vect(0,0,0);
             }
-            for (i = 0; i < NumTeamPush; i++) {
-                if (Actual.Mass != 0)
-                    TeamPush[i] = TeamPush[i] / Actual.Mass;
+            for (i = 0; i < NumTeamPush; i++)
                 Actual.AddVelocity(TeamPush[i]);
-            }
         }
         NumTeamPush = 0;
     }
