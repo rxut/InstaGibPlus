@@ -1489,7 +1489,7 @@ defaultproperties
 	bForceDemoText="Force Demo Recording"
 	bForceDemoHelp="If checked, players are forced to record demos"
 	bAutoDebugDataText="Auto Debug Data"
-	bAutoDebugDataHelp="If checked, debug data turns on for every player when a match starts, like enableDebugData 1, and its file in their Logs folder is saved when the match ends, with a copy in the server's ClientDebugLogs folder"
+	bAutoDebugDataHelp="If checked, debug data turns on for every player when a match starts, like enableDebugData 1, and its file in their Logs folder is saved when the match ends"
 	bRestrictTradingText="Restrict Trading"
 	bRestrictTradingHelp="If checked, trade kills are only accepted within limited timing margins"
 	MaxTradeTimeMarginText="Max Trade Time Margin"

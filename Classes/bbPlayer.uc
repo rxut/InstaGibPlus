@@ -56,37 +56,17 @@ var float IGPlus_GameEndedTime;
 var bool IGPlus_AutoDebugData;    // server: Settings.bAutoDebugData, set after the warmup countdown (as zzbForceDemo)
 var bool IGPlus_AutoDebugStarted; // Auto Debug Data ran this map
 var float IGPlus_AutoDebugEndTime;
-// Auto Debug Data: nothing is written or sent during the match. The debug
-// lines wait in memory, packed into slots with Chr(10) after each. From the
-// match end they go to our own file a few slots a frame and up to the server,
-// which writes them to ClientDebugLogs/ (IGPlus_DebugUpPump,
-// IGPlus_ServerDebugUp). Both read the slots at their own place, so lines that
-// come in during the 2 s before debug data turns off go out too. One
-// reliable call carries at most IGPLUS_DEBUG_UP_PIECE characters: the engine
-// drops a call whose string passes about 490 bytes, and a string with a
-// character past Latin-1 (a player name) takes two bytes a character.
-// The server confirms every IGPLUS_DEBUG_UP_ACK pieces and the client keeps
-// at most IGPLUS_DEBUG_UP_WINDOW unconfirmed, so a slow or lossy connection
-// sends slower instead of piling up calls the engine then drops.
-const IGPLUS_DEBUG_UP_BYTES = 30000.0;     // a second at most, after the match
-const IGPLUS_DEBUG_UP_PIECE = 200;
-const IGPLUS_DEBUG_UP_WINDOW = 24;
-const IGPLUS_DEBUG_UP_ACK = 8;
+// Auto Debug Data: nothing is written during the match. The debug lines wait
+// in memory, packed into slots with Chr(10) after each. From the match end
+// they go to our own file a few slots a frame (IGPlus_DebugUpPump), so lines
+// that come in during the 2 s before debug data turns off go in too.
 const IGPLUS_DEBUG_UP_SLOTS = 2048;
 const IGPLUS_DEBUG_UP_SLOT = 1000;         // characters a slot, so about 2 million in all
-const IGPLUS_DEBUG_UP_MAX_CHARS = 2500000; // server: taken from one player a map at most
 var string IGPlus_DebugUpSlot[2048];       // client: the match's lines
 var int IGPlus_DebugUpFill;                // client: the slot being filled
-var int IGPlus_DebugUpSend, IGPlus_DebugUpSendAt;   // client: slot and character the upload is at
-var int IGPlus_DebugUpLocal, IGPlus_DebugUpLocalAt; // client: the same for our own file
+var int IGPlus_DebugUpLocal, IGPlus_DebugUpLocalAt; // client: slot and character our own file is at
 const IGPLUS_DEBUG_UP_LOCAL_FRAME = 10;    // slots written to our own file a frame
-var float IGPlus_DebugUpRoom;
-var int IGPlus_DebugUpSent, IGPlus_DebugUpAcked; // client: pieces sent, pieces the server confirmed
-var bool IGPlus_DebugUpEndDue;             // client: debug data off, close both files once all is out
-var IGPlus_DebugLogFile IGPlus_ClientDebugFile; // server: this player's lines
-var string IGPlus_ClientDebugPart;         // server: text after the last whole line
-var int IGPlus_ClientDebugGot;             // server: pieces received
-var int IGPlus_ClientDebugChars;
+var bool IGPlus_DebugUpEndDue;             // client: debug data off, close the file once all is in
 
 // Stuff
 var float	zzOrigFOV;		// Original FOV for TrackFOV = 1
@@ -1535,7 +1515,6 @@ replication
 	reliable if ( Role == ROLE_Authority )
 		IGPlusMenu,
 		Ready,
-		IGPlus_ClientDebugUpAck,
 		xxClientSwJumpPad,
 		xxSetDefaultWeapon,
 		xxClientDetEntryGate,
@@ -1613,8 +1592,6 @@ replication
 		xxServerPSCommand,
 		IGPlus_ServerDetDiscSync,
 		IGPlus_ServerDetPickedUp,
-		IGPlus_ServerDebugUp,
-		IGPlus_ServerDebugUpEnd,
 		DropFlag,
 		Go,
 		Hold,
@@ -1782,8 +1759,6 @@ simulated event Destroyed() {
 		IGPlus_InputLogFile.StopLog();
 	if (IGPlus_DebugLogFile != none)
 		IGPlus_DebugLogFile.Destroy();
-	if (IGPlus_ClientDebugFile != none)
-		IGPlus_ClientDebugFile.Destroy();
 	if (IGPlus_SKBall != none)
 		IGPlus_SKBall.Destroy();
 	if (Role == ROLE_Authority)
@@ -12898,9 +12873,8 @@ exec function enableDebugData(bool b) {
 	}
 }
 
-// Client, Auto Debug Data, from the match end: our own file and the upload,
-// each from its own place in the slots. Both close once debug data is off and
-// everything is out.
+// Client, Auto Debug Data, from the match end: our own file. It closes once
+// debug data is off and every line is in.
 function IGPlus_DebugUpPump(float DeltaTime) {
 	local int n, i;
 	local string T;
@@ -12929,81 +12903,16 @@ function IGPlus_DebugUpPump(float DeltaTime) {
 			IGPlus_DebugLogFile = none;
 		}
 	}
-	// At most a twentieth of a second saved up: a long frame sends no burst.
-	IGPlus_DebugUpRoom = FMin(IGPlus_DebugUpRoom + IGPLUS_DEBUG_UP_BYTES * DeltaTime, IGPLUS_DEBUG_UP_BYTES * 0.05);
-	while (IGPlus_DebugUpRoom > 0 && IGPlus_DebugUpSent - IGPlus_DebugUpAcked < IGPLUS_DEBUG_UP_WINDOW) {
-		if (IGPlus_DebugUpSendAt >= Len(IGPlus_DebugUpSlot[IGPlus_DebugUpSend])) {
-			if (IGPlus_DebugUpSend >= IGPlus_DebugUpFill)
-				break;
-			IGPlus_DebugUpSend++;
-			IGPlus_DebugUpSendAt = 0;
-			continue;
-		}
-		IGPlus_ServerDebugUp(Mid(IGPlus_DebugUpSlot[IGPlus_DebugUpSend], IGPlus_DebugUpSendAt, IGPLUS_DEBUG_UP_PIECE));
-		IGPlus_DebugUpSent++;
-		IGPlus_DebugUpSendAt += IGPLUS_DEBUG_UP_PIECE;
-		IGPlus_DebugUpRoom -= IGPLUS_DEBUG_UP_PIECE + 40;
-	}
-	if (IGPlus_DebugUpEndDue && IGPlus_DebugLogFile == none && IGPlus_DebugUpSend >= IGPlus_DebugUpFill
-		&& IGPlus_DebugUpSendAt >= Len(IGPlus_DebugUpSlot[IGPlus_DebugUpFill])
-	) {
+	if (IGPlus_DebugUpEndDue && IGPlus_DebugLogFile == none) {
 		IGPlus_DebugUpEndDue = false;
-		IGPlus_ServerDebugUpEnd();
 		for (i = 0; i <= IGPlus_DebugUpFill; i++)
 			IGPlus_DebugUpSlot[i] = "";
 		IGPlus_DebugUpFill = 0;
-		IGPlus_DebugUpSend = 0;
-		IGPlus_DebugUpSendAt = 0;
 		IGPlus_DebugUpLocal = 0;
 		IGPlus_DebugUpLocalAt = 0;
 	}
 }
 
-simulated function IGPlus_ClientDebugUpAck(int Got) {
-	IGPlus_DebugUpAcked = Got;
-}
-
-// Server: text from this player (Auto Debug Data), whole lines end in Chr(10),
-// to ClientDebugLogs/IGPlusDebug_<date>_<time>_<id>_<name>.log.
-function IGPlus_ServerDebugUp(string S) {
-	local int i;
-
-	if (++IGPlus_ClientDebugGot % IGPLUS_DEBUG_UP_ACK == 0)
-		IGPlus_ClientDebugUpAck(IGPlus_ClientDebugGot);
-	// Only after the match: the server writes nothing while it runs.
-	if (IGPlus_AutoDebugData == false || Level.Game.bGameEnded == false
-		|| IGPlus_ClientDebugChars > IGPLUS_DEBUG_UP_MAX_CHARS)
-		return;
-	IGPlus_ClientDebugChars += Len(S);
-	IGPlus_ClientDebugPart = IGPlus_ClientDebugPart$S;
-	if (IGPlus_ClientDebugFile == none) {
-		IGPlus_ClientDebugFile = Spawn(class'IGPlus_DebugLogFile');
-		if (IGPlus_ClientDebugFile == none)
-			return;
-		IGPlus_ClientDebugFile.Folder = "../ClientDebugLogs/";
-		IGPlus_ClientDebugFile.Suffix = "_"$PlayerReplicationInfo.PlayerID$"_"$Left(xxFixFileName(PlayerReplicationInfo.PlayerName, "_"), 24);
-		IGPlus_ClientDebugFile.StartLog();
-		IGPlus_ClientDebugFile.WriteLine("Player "$PlayerReplicationInfo.PlayerName$", lines sent by the client");
-	}
-	i = InStr(IGPlus_ClientDebugPart, Chr(10));
-	while (i >= 0) {
-		IGPlus_ClientDebugFile.WriteLine(Left(IGPlus_ClientDebugPart, i));
-		IGPlus_ClientDebugPart = Mid(IGPlus_ClientDebugPart, i + 1);
-		i = InStr(IGPlus_ClientDebugPart, Chr(10));
-	}
-	// A line never ended is written as it is, so the rest stays short.
-	if (Len(IGPlus_ClientDebugPart) > 4 * IGPLUS_DEBUG_UP_SLOT) {
-		IGPlus_ClientDebugFile.WriteLine(IGPlus_ClientDebugPart);
-		IGPlus_ClientDebugPart = "";
-	}
-}
-
-function IGPlus_ServerDebugUpEnd() {
-	if (IGPlus_ClientDebugFile != none) {
-		IGPlus_ClientDebugFile.Destroy();
-		IGPlus_ClientDebugFile = none;
-	}
-}
 
 exec function EnableHitSound(bool b) {
 	if (IGPlus_RefuseForced("bEnableHitSounds", "hit sounds"))
