@@ -200,6 +200,7 @@ var Weapon IGPlus_PSFiltFrom[8];      // client: server ClientPutDowns to drop (
 var Weapon IGPlus_PSFiltT1[8];
 var Weapon IGPlus_PSFiltT2[8];
 var float IGPlus_PSFiltUntil[8];
+var byte IGPlus_PSFiltSeen[8];        // client: echoes already dropped (1 = From's, 2 = its slave enforcer's)
 var Weapon IGPlus_NextTrans;          // server: next life's translocator, already on our client (IGPlus_PrepareNextTrans)
 var float IGPlus_InvHeadAddTS;        // server: when AddInventory last put an item at the head of our chain
 // Predicted switching (server, log only): presses that went to the stock command.
@@ -19975,11 +19976,13 @@ simulated function IGPlus_PSFilterNew(Weapon From, Weapon T, float Until) {
 		IGPlus_PSFiltT1[i] = IGPlus_PSFiltT1[i - 1];
 		IGPlus_PSFiltT2[i] = IGPlus_PSFiltT2[i - 1];
 		IGPlus_PSFiltUntil[i] = IGPlus_PSFiltUntil[i - 1];
+		IGPlus_PSFiltSeen[i] = IGPlus_PSFiltSeen[i - 1];
 	}
 	IGPlus_PSFiltFrom[0] = From;
 	IGPlus_PSFiltT1[0] = T;
 	IGPlus_PSFiltT2[0] = T;
 	IGPlus_PSFiltUntil[0] = Until;
+	IGPlus_PSFiltSeen[0] = 0;
 }
 
 simulated function IGPlus_PSFilterRetarget(Weapon T, float Until) {
@@ -19998,20 +20001,40 @@ simulated function IGPlus_PSFilterClear() {
 // Drops only the server's announcement of our own switch: same outgoing
 // weapon (or its slave enforcer) AND a target we chose. A server-driven switch
 // of the same weapon to anything else gets through.
+// The server announces a switch once (twice with a slave enforcer) and its
+// calls reach us in order. So a record is used up by its announcement, oldest
+// first, and older records go with it: the next announcement between the same
+// two weapons is the server's own switch (the translocator's two-button one).
 simulated function bool IGPlus_PSFilterDrops(Weapon Current, Weapon Next) {
-	local int i;
-	local Weapon F;
+	local int i, j;
+	local Weapon F, Slave;
+	local byte Bit;
 
 	if (Next == none)
 		return false;
-	for (i = 0; i < ArrayCount(IGPlus_PSFiltFrom); i++) {
+	for (i = ArrayCount(IGPlus_PSFiltFrom) - 1; i >= 0; i--) {
 		F = IGPlus_PSFiltFrom[i];
 		if (F == none || Level.TimeSeconds > IGPlus_PSFiltUntil[i])
 			continue;
 		if (Next != IGPlus_PSFiltT1[i] && Next != IGPlus_PSFiltT2[i])
 			continue;
-		if (Current == F || (Enforcer(F) != none && Current == Enforcer(F).SlaveEnforcer))
-			return true;
+		Slave = none;
+		if (Enforcer(F) != none)
+			Slave = Enforcer(F).SlaveEnforcer;
+		if (Current == F)
+			Bit = 1;
+		else if (Slave != none && Current == Slave)
+			Bit = 2;
+		else
+			continue;
+		if ((IGPlus_PSFiltSeen[i] & Bit) != 0)
+			continue; // this one came already: the server's own switch
+		IGPlus_PSFiltSeen[i] = IGPlus_PSFiltSeen[i] | Bit;
+		if (Slave == none || IGPlus_PSFiltSeen[i] == 3)
+			IGPlus_PSFiltFrom[i] = none;
+		for (j = i + 1; j < ArrayCount(IGPlus_PSFiltFrom); j++)
+			IGPlus_PSFiltFrom[j] = none;
+		return true;
 	}
 	return false;
 }
@@ -21310,6 +21333,9 @@ function ClientPutDown(Weapon Current, Weapon Next)
 	if (IGPlus_PSFilterDrops(Current, Next))
 		return;
 	// Anything else is a server-driven switch: it overrides our prediction.
+	// Our records go too, so we follow every announcement from here and end
+	// on the server's weapon (one of ours may come late, its record run out).
+	IGPlus_PSFilterClear();
 	IGPlus_PSActive = false;
 	IGPlus_PSKeep = none;
 	IGPlus_MarkDeterministicSwitchGuard();
