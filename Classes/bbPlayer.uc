@@ -201,6 +201,7 @@ var Weapon IGPlus_PSFiltT1[8];
 var Weapon IGPlus_PSFiltT2[8];
 var float IGPlus_PSFiltUntil[8];
 var byte IGPlus_PSFiltSeen[8];        // client: echoes already dropped (1 = From's, 2 = its slave enforcer's)
+var int IGPlus_PSFiltSerial[8];       // client: the press each record is from (IGPlus_PSSerial)
 var Weapon IGPlus_NextTrans;          // server: next life's translocator, already on our client (IGPlus_PrepareNextTrans)
 var float IGPlus_InvHeadAddTS;        // server: when AddInventory last put an item at the head of our chain
 // Predicted switching (server, log only): presses that went to the stock command.
@@ -6819,6 +6820,11 @@ function IGPlus_DetNotHeld(int Action, float TS, int View) {
 function IGPlus_DetRefuseNotHeld(int Action, float TS) {
 	local Inventory Inv;
 
+	// Safety net: the client acts on a weapon we don't hold. Send it ours (a
+	// press of its own still on the way has a newer serial and wins).
+	if (!IGPlus_PSActive)
+		IGPlus_PSReject(IGPlus_PSSerial, "resync", Weapon);
+
 	for (Inv = Inventory; Inv != None; Inv = Inv.Inventory)
 		if (ST_Translocator(Inv) != None && ST_Translocator(Inv).IGPlus_IsDetMode()) {
 			ST_Translocator(Inv).IGPlus_DetReject(Action & 3, TS, "not-held weapon="$string(Weapon)@"pending="$string(PendingWeapon));
@@ -7328,6 +7334,8 @@ function IGPlus_ApplyServerMove(IGPlus_ServerMove SM) {
 		&& Level.TimeSeconds - IGPlus_DetLastRejectLogTS > 1.0) {
 		IGPlus_DetLastRejectLogTS = Level.TimeSeconds;
 		IGPlus_StatShotUnbound++;
+		if (!IGPlus_PSActive)
+			IGPlus_PSReject(IGPlus_PSSerial, "resync", Weapon); // safety net, as in IGPlus_DetRefuseNotHeld
 		if (bTraceInput)
 			IGPlus_EventLog("[DET-UNBOUND]"@PlayerReplicationInfo.PlayerName@"index="$SM.DetWeaponIndex
 				@"step="$SM.TimeStamp@"weapon="$Weapon@"pending="$PendingWeapon
@@ -19977,18 +19985,21 @@ simulated function IGPlus_PSFilterNew(Weapon From, Weapon T, float Until) {
 		IGPlus_PSFiltT2[i] = IGPlus_PSFiltT2[i - 1];
 		IGPlus_PSFiltUntil[i] = IGPlus_PSFiltUntil[i - 1];
 		IGPlus_PSFiltSeen[i] = IGPlus_PSFiltSeen[i - 1];
+		IGPlus_PSFiltSerial[i] = IGPlus_PSFiltSerial[i - 1];
 	}
 	IGPlus_PSFiltFrom[0] = From;
 	IGPlus_PSFiltT1[0] = T;
 	IGPlus_PSFiltT2[0] = T;
 	IGPlus_PSFiltUntil[0] = Until;
 	IGPlus_PSFiltSeen[0] = 0;
+	IGPlus_PSFiltSerial[0] = IGPlus_PSSerial;
 }
 
 simulated function IGPlus_PSFilterRetarget(Weapon T, float Until) {
 	IGPlus_PSFiltT2[0] = IGPlus_PSFiltT1[0];
 	IGPlus_PSFiltT1[0] = T;
 	IGPlus_PSFiltUntil[0] = Until;
+	IGPlus_PSFiltSerial[0] = IGPlus_PSSerial;
 }
 
 simulated function IGPlus_PSFilterClear() {
@@ -19996,6 +20007,16 @@ simulated function IGPlus_PSFilterClear() {
 
 	for (i = 0; i < ArrayCount(IGPlus_PSFiltFrom); i++)
 		IGPlus_PSFiltFrom[i] = none;
+}
+
+// The server answered press Serial (cancelled or refused): no announcement
+// is still to come for it or for a press before it. Later presses keep theirs.
+simulated function IGPlus_PSFilterClearUpTo(int Serial) {
+	local int i;
+
+	for (i = 0; i < ArrayCount(IGPlus_PSFiltFrom); i++)
+		if (IGPlus_PSFiltSerial[i] <= Serial)
+			IGPlus_PSFiltFrom[i] = none;
 }
 
 // Drops only the server's announcement of our own switch: same outgoing
@@ -20313,8 +20334,10 @@ simulated function IGPlus_PSAwaitServerWeapon(float ServerGate) {
 
 // Server -> client: the prediction was refused or overtaken; follow the server.
 simulated function xxClientPSReject(int Serial, Weapon ServerWeapon, float ServerGate) {
-	if (Serial != IGPlus_PSSerial)
+	if (Serial != IGPlus_PSSerial) {
+		IGPlus_PSFilterClearUpTo(Serial);
 		return; // superseded by a later press
+	}
 	IGPlus_PSActive = false;
 	IGPlus_PSKeep = none;
 	// Going on to our own target: its holster echo is still to be dropped.
@@ -20553,8 +20576,7 @@ function IGPlus_PSBringUpFrom(float Gate) {
 }
 
 simulated function xxClientPSFilterDone(int Serial) {
-	if (Serial == IGPlus_PSSerial)
-		IGPlus_PSFilterClear();
+	IGPlus_PSFilterClearUpTo(Serial);
 }
 
 // Server: drop the prediction (a server-driven switch took over, or From is
