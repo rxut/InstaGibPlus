@@ -326,6 +326,7 @@ function ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vect
 {
 	local Pawn PawnOwner;
 	local vector Momentum;
+	local bbPlayer Mate, Me;
 
 	PawnOwner = Pawn(Owner);
 
@@ -375,6 +376,16 @@ function ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vect
 		if (Other.bIsPawn)
 			Momentum *= WImp.WeaponSettings.HammerMomentum;
 
+		// A team launch (NewAssault, friendly fire off) of a teammate who was in
+		// the air on our screen and still is: they are launched from the moment
+		// we saw, so the boost does not get lower with our ping.
+		Mate = bbPlayer(Other);
+		Me = bbPlayer(Owner);
+		if (Mate != none && Me != none && Me.IGPlus_ShotRewound == Mate && Me.IGPlus_ShotRewoundAir
+			&& Mate.Physics == PHYS_Falling && Me.IGPlus_GetWeaponImplementationBase() != none
+			&& Me.IGPlus_GetWeaponImplementationBase().IGPlus_TeamLaunchPair(Me, Mate))
+			Mate.IGPlus_PushLateSec = FClamp(Me.IGPlus_ShotRewoundSec, 0.0, 0.5);
+
 		Other.TakeDamage(
 			WImp.WeaponSettings.HammerDamage * ChargeSize,
 			PawnOwner,
@@ -382,6 +393,8 @@ function ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vect
 			Momentum,
 			MyDamageType
 		);
+		if (Mate != none)
+			Mate.IGPlus_PushLateSec = 0.0;
 		if ( !Other.bIsPawn && !Other.IsA('Carcass') )
 			spawn(class'UT_SpriteSmokePuff',,,HitLocation+HitNormal*9);
 	}

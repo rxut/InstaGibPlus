@@ -199,18 +199,22 @@ function bool CheckRecentExplosions(ST_TranslocatorTarget TTarget, float MaxAge)
 // team launch. A rewound player then takes each push on its own, as stock
 // does, not added to the others (UTPlusDummy).
 function bool IGPlus_TeamLaunch(Actor Source, Actor Victim) {
-	local Pawn P, Shooter;
+	local Pawn P;
 
 	P = Pawn(Victim);
 	if (UTPlusDummy(Victim) != none)
 		P = UTPlusDummy(Victim).Actual;
-	Shooter = Source.Instigator;
+	return IGPlus_TeamLaunchPair(Source.Instigator, P)
+		&& (ST_RocketMk2(Source) != none || ST_UT_SeekingRocket(Source) != none || ST_UT_Grenade(Source) != none);
+}
+
+// NewAssault with friendly fire off, and two players of one team.
+function bool IGPlus_TeamLaunchPair(Pawn Shooter, Pawn P) {
 	return P != none && Shooter != none && P != Shooter
 		&& Level.Game != none && Level.Game.IsA('NewAssault')
 		&& TeamGamePlus(Level.Game).FriendlyFireScale <= 0.0
 		&& P.PlayerReplicationInfo != none && Shooter.PlayerReplicationInfo != none
-		&& P.PlayerReplicationInfo.Team == Shooter.PlayerReplicationInfo.Team
-		&& (ST_RocketMk2(Source) != none || ST_UT_SeekingRocket(Source) != none || ST_UT_Grenade(Source) != none);
+		&& P.PlayerReplicationInfo.Team == Shooter.PlayerReplicationInfo.Team;
 }
 
 function EnhancedHurtRadius(

@@ -1757,8 +1757,6 @@ If `True`, debug data turns on for every player when a match starts, the same as
 
 It starts once per map. A player who types `enableDebugData 0` during a match stays off until the next map.
 
-Each player's game also sends a copy of the file to the server, starting when the match ends. Nothing is sent during the match. The server saves the copy in the `ClientDebugLogs` folder next to `System`, named IGPlusDebug_\<date\>_\<time\>_\<player number\>_\<name\>.log. A usual file arrives within about 15 seconds of the match end. A very long one, 2 million characters, takes over a minute, and longer on a slow connection. If the map changes first, the copy stops there and keeps the .tmp.log name. A player who leaves during the match sends nothing. The server takes at most 2.5 million characters from one player per map.
-
 In the IG+ server settings menu this is `Auto Debug Data`.
 
 ## MaxHitError
