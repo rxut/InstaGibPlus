@@ -39,12 +39,14 @@ const IGPLUS_DETTLOC_THROW = 1;
 const IGPLUS_DETTLOC_RECALL = 2;
 const IGPLUS_DETTLOC_TRANSLOCATE = 3;
 const IGPLUS_DETTLOC_REFUSED = 4; // with TRANSLOCATE: the thrower didn't fit at its disc
+const IGPLUS_DETTLOC_DUALSWITCH = 4; // alone: stock's two-button switch to the previous weapon
 // Flying our disc again (catch-up, re-fly): 5ms steps. A disc kicked by a
 // combo crosses 14uu per step at 2800uu/s; 20ms steps (56uu) caught ledges
 // the other copy slid past.
 const IGPLUS_DET_REFLY_STEP = 0.005;
 
 var float IGPlus_DetLastAttemptTS;
+var bool IGPlus_bDetCheckDue; // client: stock NormalFire's two-button check is still to come
 var float IGPlus_DetPosePressTS; // server: the last fire press that raised the firing pose
 var float IGPlus_DetLastFireTS;               // last throw or recall
 var bool IGPlus_bDetExpectOut;                // server: a disc the client knows about is out
@@ -748,6 +750,7 @@ simulated function PlaySelect() {
 	bForceFire = false;
 	bForceAltFire = false;
 	IGPlus_DetLatchedPress = 0;
+	IGPlus_bDetCheckDue = false;
 	if ( bTTargetOut )
 		TweenAnim('ThrownFrame', GetWeaponSettings().TranslocatorOutSelectTime);
 	else
@@ -898,6 +901,18 @@ simulated function int IGPlus_DetClientStep(bbPlayer P, float TS, bool bFirePres
 	local bool bFireIn, bAltIn;
 	local int Action;
 
+	// Stock NormalFire checks both buttons once, as it ends 0.1s after an
+	// attempt: both still down switches back to the previous weapon.
+	if (IGPlus_bDetCheckDue && TS - IGPlus_DetLastAttemptTS >= 0.1) {
+		IGPlus_bDetCheckDue = false;
+		if ((bFirePress || bFireHeld) && (bAltPress || bAltHeld) && P.IGPlus_EnableDualButtonSwitch
+			&& P.Weapon == self && P.ClientPending == None && IsInState('ClientDown') == false
+			&& Level.TimeSeconds >= P.IGPlus_DetTlocSwitchSentUntil) {
+			P.IGPlus_DetTlocSwitchSentUntil = Level.TimeSeconds
+				+ P.PlayerReplicationInfo.Ping * 0.001 * Level.TimeDilation + 0.25;
+			return IGPLUS_DETTLOC_DUALSWITCH;
+		}
+	}
 	if (P.Weapon != self || P.ClientPending != None || IsInState('ClientDown')
 		|| Level.TimeSeconds < P.IGPlus_DetTlocSwitchSentUntil)
 		return 0;
@@ -958,16 +973,12 @@ simulated function int IGPlus_DetClientStep(bbPlayer P, float TS, bool bFirePres
 	bAltIn = bAltPress || bAltHeld;
 	if (bFireIn == false && bAltIn == false)
 		return 0;
-	// Both with the two-button switch on: the server's call. Off, stock's Idle
-	// tries Fire first and its NormalFire skips the alt-fire, so fire wins
-	// (a throw right after a translocate while alt is still held).
-	if (bFireIn && bAltIn && P.IGPlus_EnableDualButtonSwitch)
-		return 0;
 	// Stock NormalFire ignores fire and alt-fire for 0.1s after either; held
-	// buttons retry every 0.1s (Idle.Begin).
+	// buttons retry every 0.1s (Idle.Begin), fire first, so fire wins.
 	if (TS - IGPlus_DetLastAttemptTS < 0.1)
 		return 0;
 	IGPlus_DetLastAttemptTS = TS;
+	IGPlus_bDetCheckDue = true;
 
 	if (bFireIn) {
 		if (IGPlus_bDetOut == false) {
@@ -1264,15 +1275,16 @@ function IGPlus_DetServerStep(bbPlayer P, float TS, int Action, bool bFireHeld, 
 	local bool bRefused;
 	local vector Dest;
 
-	bRefused = (Action & IGPLUS_DETTLOC_REFUSED) != 0;
-	Action = Action & 3;
-
-	if (bFireHeld && bAltHeld && P.IGPlus_EnableDualButtonSwitch) {
-		// Stock two-button shortcut (NormalFire's check).
-		if (P.PendingWeapon == None)
+	if (Action == IGPLUS_DETTLOC_DUALSWITCH) {
+		// The client's stock-timed check (IGPlus_DetClientStep), on a move with both held.
+		if (bFireHeld && bAltHeld && P.Weapon == self && P.PendingWeapon == None
+			&& !IsInState('DownWeapon') && TS - IGPlus_DetLastAttemptTS >= 0.099)
 			ReturnToPreviousWeapon();
 		return;
 	}
+	bRefused = (Action & IGPLUS_DETTLOC_REFUSED) != 0;
+	Action = Action & 3;
+
 	if (Action < IGPLUS_DETTLOC_THROW || Action > IGPLUS_DETTLOC_TRANSLOCATE)
 		return;
 
