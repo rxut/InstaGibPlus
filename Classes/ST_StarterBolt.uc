@@ -244,8 +244,14 @@ simulated function Tick(float DeltaTime)
 			Origin = DemoPos + DemoEye * vect(0,0,1);
 			SetLocation(DemoPos + DrawOffset + FireOffset.X * X + FireOffset.Y * Y + FireOffset.Z * Z);
 		} else {
-			if (Anchor == vect(0,0,0))
+			if (Anchor == vect(0,0,0)) {
 				Anchor = Instigator.Location;
+				// Own beam in first person: while the camera eases after a push
+				// or correction, start from the camera like the gun model, not
+				// from the body beside it. Drawing only, damage is the server's.
+				if (DemoP != None && Viewport(DemoP.Player) != None && DemoP.bBehindView == false && DemoP.ViewTarget == None)
+					Anchor += DemoP.IGPlus_ClippedCameraOffset(Anchor + DemoP.EyeHeight * vect(0,0,1) + DemoP.WalkBob);
+			}
 			if (Instigator.IsA('PlayerPawn')) {
 				Origin = Anchor + PlayerPawn(Instigator).EyeHeight * vect(0,0,1);
 			} else {
