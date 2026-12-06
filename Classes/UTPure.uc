@@ -394,6 +394,9 @@ function ReplaceSwJumpPads() {
 		L.X = int(T.Location.X);
 		L.Y = int(T.Location.Y);
 		L.Z = int(T.Location.Z);
+		// Clients spawn their copy at L. Not pushed out of a nearby wall: a
+		// pushed pad missed touches on the server that the copy did not.
+		T.bCollideWhenPlacing = false;
 		T.SetLocation(L);
 	}
 }

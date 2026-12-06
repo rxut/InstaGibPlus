@@ -641,6 +641,7 @@ defaultproperties
     ExtraCost=400
     bStatic=False
     bDirectional=False
+    bCollideWhenPlacing=False
     CollisionRadius=64.00
     CollisionHeight=24.00
     RemoteRole=ROLE_None
