@@ -1244,6 +1244,8 @@ var float IGPlus_FlipFix_LandFrame, IGPlus_FlipFix_LandRate;
 var name IGPlus_FlipFix_CatchSeq;
 var float IGPlus_FlipFix_Lag, IGPlus_FlipFix_CatchTime;
 var bool IGPlus_FlipFix_bLogged;
+var bool IGPlus_SpawnPose_bWasHidden;   // another player's body was hidden (dead) when we looked last
+var float IGPlus_SpawnPose_ShownTime;   // when it was shown again
 var int IGPlus_FlipFix_TurnSet;      // the turn into the landing (State 4): its set of frames and start
 var float IGPlus_FlipFix_TurnT0;
 // A blend drawn with transition frames (IGPlus_TransitionBegin): its target and
@@ -17124,6 +17126,24 @@ simulated event Tick(float DeltaTime) {
 		}
 		IGPlus_MT_LastSeq = AnimSequence;
 		IGPlus_MT_LastSim = SimAnim;
+	}
+
+	// A respawned player is drawn in their new animation at once. The engine
+	// blends into it from the pose it drew last, which is the one they died in:
+	// for a tenth of a second the body at the spawn lay in a dodge, a flip or a
+	// crouch. The base game does the same.
+	if (Role == ROLE_SimulatedProxy && Level.NetMode == NM_Client) {
+		if (bHidden) {
+			IGPlus_SpawnPose_bWasHidden = true;
+		} else {
+			if (IGPlus_SpawnPose_bWasHidden) {
+				IGPlus_SpawnPose_bWasHidden = false;
+				IGPlus_SpawnPose_ShownTime = Level.TimeSeconds;
+			}
+			if (IGPlus_SpawnPose_ShownTime > 0.0 && Level.TimeSeconds - IGPlus_SpawnPose_ShownTime < 0.15
+				&& AnimFrame < 0.0 && IGPlus_TI_bAnimSwapped == false)
+				AnimFrame = 0.0;
+		}
 	}
 
 	// Played back, no view of ours puts the animation a frame drew back after it
