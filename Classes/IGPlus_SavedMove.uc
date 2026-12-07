@@ -35,6 +35,8 @@ var vector IGPlus_OBLoc;
 var int IGPlus_PRTData;
 // The eye height this move's hitscan shot was traced from (bbPlayer.IGPlus_EyePack). 0: none.
 var int IGPlus_ShotEye;
+// The kicker or pad that launched us on this move (bbPlayer.IGPlus_LiveLaunchA). Replays launch again.
+var Actor IGPlus_LaunchA;
 
 function Clear2() {
     Clear();
@@ -46,6 +48,7 @@ function Clear2() {
     IGPlus_LiftExitVelZ = 0.0;
     IGPlus_OBLift = none;
     IGPlus_ShotEye = 0;
+    IGPlus_LaunchA = none;
     JumpIndex = -1;
     DodgeIndex = -1;
     RunChangeIndex = -1;
