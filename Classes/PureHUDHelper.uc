@@ -65,6 +65,28 @@ static function RestoreDead(Pawn P, Weapon W, Weapon Pending, Inventory Inv, int
 	}
 }
 
+// Demo playback: FlipAnimationFix drew each player with an animation of its
+// own (bbPlayer.IGPlus_FlipFix_Plain), and the viewer (udemo's
+// DemoPlaybackSpec) has no PostRender of ours to put the engine's back, as
+// bbPlayer and bbCHSpectator do. bbPlayer.Tick put it back, but the engine
+// plays the frame before Tick: that frame went to the drawn animation and was
+// lost, so a player held one drawn frame (a crouched transition pose) while
+// moving, until the server sent another sequence. Put back here, after the
+// draw and before the engine plays the next frame. Server and client demos:
+// both get this HUD (IGPlus_DemoClock.IGPlus_UsePureHUD). Not live, where
+// bbPlayer and bbCHSpectator do it later in the frame. The HUD's owner does
+// not tell: udemo gives it to the recorded player in a client demo's first
+// person view.
+static function RestoreDrawnAnims(HUD H) {
+	local bbPlayer P;
+
+	if (H.Level.NetMode != NM_Client)
+		return;
+	foreach H.AllActors(class'bbPlayer', P)
+		if (P.Role == ROLE_SimulatedProxy && P.IGPlus_InDemoPlayback())
+			P.IGPlus_AnimRestore();
+}
+
 static function int GetClockTime(HUD H) {
 	local int Rem;
 	local TournamentGameReplicationInfo TGRI;

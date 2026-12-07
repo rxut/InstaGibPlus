@@ -26,6 +26,7 @@ simulated function PostRender(canvas Canvas)
 	}
 
 	class'PureHUDHelper'.static.RestoreDead(Dead, DeadWeapon, DeadPending, DeadInventory, DeadArmor, DeadBoots);
+	class'PureHUDHelper'.static.RestoreDrawnAnims(self);
 }
 
 

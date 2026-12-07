@@ -30,6 +30,8 @@ var vector HoldLoc[32];
 var float HoldTime[32];
 var vector HoldVel[32];
 var byte HoldState[32];     // 1: arrived this frame, 2: held, flies on next frame
+var PlayerPawn PBViewer;     // the local viewer (udemo's DemoPlaybackSpec)
+var float PBViewerSearchTime;
 
 replication {
 	// The engine sets bClientDemoRecording only while it records this actor.
@@ -96,6 +98,8 @@ simulated event Tick(float DeltaTime) {
 	}
 	if (bRecorderFound == false)
 		MarkRecorder();
+	// The Pure HUD, as a server demo gets it.
+	class'IGPlus_DemoClock'.static.IGPlus_UsePureHUD(self, PBViewer, PBViewerSearchTime);
 	for (i = 0; i < ArrayCount(HoldP); i++) {
 		if (HoldState[i] == 0)
 			continue;

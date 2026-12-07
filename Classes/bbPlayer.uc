@@ -17147,7 +17147,8 @@ simulated event Tick(float DeltaTime) {
 	}
 
 	// Played back, no view of ours puts the animation a frame drew back after it
-	// (our PostRender does that): it is put back here, before this frame's.
+	// (our PostRender does that). The Pure HUD does (PureHUDHelper.RestoreDrawnAnims).
+	// Without it, it is put back here, but the engine has played this frame already.
 	if ((IGPlus_TI_bAnimSwapped || IGPlus_NF_bMesh) && Level.NetMode == NM_Client && IGPlus_InDemoPlayback()) {
 		if (AnimSequence != IGPlus_PB_Seq)
 			IGPlus_TI_bAnimSwapped = false;

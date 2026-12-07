@@ -35,7 +35,7 @@ simulated event Tick(float DeltaTime) {
 		return;
 	}
 
-	IGPlus_UsePureHUD();
+	IGPlus_UsePureHUD(self, PBViewer, PBViewerSearchTime);
 	if (PBTimerFixed == false)
 		IGPlus_FixMatchTimer();
 
@@ -87,20 +87,22 @@ simulated function IGPlus_FixMatchTimer() {
 	}
 }
 
-// udemo gives a server demo the game type's default HUD class (stock).
+// udemo gives a demo the game type's default HUD class (stock).
 // UTPure swaps the HUD only on the running server (Level.Game.HUDType), so
-// playback had no Pure HUD: no match timer, no boots. Swapped here.
-simulated function IGPlus_UsePureHUD() {
+// playback had no Pure HUD: no match timer, no boots. Swapped here, for
+// client demos too (IGPlus_ClientDemoClock). The Pure HUD also puts back the
+// animation FlipAnimationFix drew players with (PureHUDHelper.RestoreDrawnAnims).
+static function IGPlus_UsePureHUD(Actor A, out PlayerPawn PBViewer, out float PBViewerSearchTime) {
 	local PlayerPawn P;
 	local class<HUD> PureClass;
 	local HUD NewHUD;
 
 	if (PBViewer == none || PBViewer.bDeleteMe) {
 		PBViewer = none;
-		if (Level.TimeSeconds < PBViewerSearchTime)
+		if (A.Level.TimeSeconds < PBViewerSearchTime)
 			return;
-		PBViewerSearchTime = Level.TimeSeconds + 1.0;
-		foreach AllActors(class'PlayerPawn', P)
+		PBViewerSearchTime = A.Level.TimeSeconds + 1.0;
+		foreach A.AllActors(class'PlayerPawn', P)
 			if (P.Role == ROLE_Authority && Viewport(P.Player) != none) {
 				PBViewer = P;
 				break;
@@ -111,7 +113,7 @@ simulated function IGPlus_UsePureHUD() {
 	if (PBViewer.myHUD == none)
 		return;
 
-	PureClass = IGPlus_PureHUDFor(PBViewer.myHUD.Class);
+	PureClass = IGPlus_PureHUDFor(PBViewer, PBViewer.myHUD.Class);
 	if (PureClass == none)
 		return;
 	NewHUD = PBViewer.Spawn(PureClass, PBViewer);
@@ -129,21 +131,21 @@ simulated function IGPlus_UsePureHUD() {
 // The Pure HUD UTPure uses for a stock HUD class (UTPure.PreBeginPlay).
 // Console demoplay gives the viewer a stock CHSpectator with CHSpectatorHUD:
 // that gets the Pure HUD of the game type.
-simulated function class<HUD> IGPlus_PureHUDFor(class<HUD> C) {
+static function class<HUD> IGPlus_PureHUDFor(PlayerPawn PBViewer, class<HUD> C) {
 	local GameReplicationInfo GRI;
 	local class<GameInfo> G;
 
 	if (C == class'CHSpectatorHUD') {
 		GRI = PBViewer.GameReplicationInfo;
 		if (GRI == none)
-			foreach AllActors(class'GameReplicationInfo', GRI)
+			foreach PBViewer.AllActors(class'GameReplicationInfo', GRI)
 				break;
 		if (GRI == none || GRI.GameClass == "")
 			return none;
 		G = class<GameInfo>(DynamicLoadObject(GRI.GameClass, class'Class', true));
 		if (G == none || G.default.HUDType == class'CHSpectatorHUD')
 			return none;
-		return IGPlus_PureHUDFor(G.default.HUDType);
+		return IGPlus_PureHUDFor(PBViewer, G.default.HUDType);
 	}
 	if (C == class'ChallengeDominationHUD')
 		return class'PureDOMHUD';
