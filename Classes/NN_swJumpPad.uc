@@ -564,13 +564,32 @@ simulated event PostTouch( Actor Other )
         if( bTeamOnly && P.PlayerReplicationInfo.Team != TeamNumber )
             return;
 
-        // Do not launch again a launched player.
-        if( Other != JumpActor || Level.TimeSeconds-JumpWait > default.JumpWait )
+        // Do not launch again a launched player. A correction's replay runs
+        // our moves again in one frame: our own launch on one of them (after
+        // the corrected move) is not a second one, and refusing it would
+        // leave us on the floor until the server's next correction. One
+        // launch per pad in a replay (bbPlayer.IGPlus_ClientReplayMove).
+        if (bbPlayer(P) != None && bbPlayer(P).bUpdating) {
+            if (bbPlayer(P).IGPlus_ReplayLaunchA == self)
+                return;
+            if (Other == JumpActor && Level.TimeSeconds-JumpWait <= default.JumpWait
+                && JumpWait <= bbPlayer(P).CurrentTimeStamp)
+                return;
+            bbPlayer(P).IGPlus_ReplayLaunchA = self;
+        }
+        else if( Other != JumpActor || Level.TimeSeconds-JumpWait > default.JumpWait )
         {
             JumpActor = Other;
             JumpWait = Level.TimeSeconds;
         }
         else return;
+
+        // Our own launch, live (not a replay): the server follows it
+        // (bbPlayer.IGPlus_KickTake) and the move keeps it for replays.
+        if (Level.NetMode == NM_Client && bbPlayer(P) != None && bbPlayer(P).bUpdating == false) {
+            bbPlayer(P).IGPlus_KickCount = (bbPlayer(P).IGPlus_KickCount + 1) & 3;
+            bbPlayer(P).IGPlus_LiveLaunchA = self;
+        }
 
         CalcVelocity(P);
 

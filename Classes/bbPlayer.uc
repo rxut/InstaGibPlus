@@ -544,6 +544,19 @@ var float IGPlus_TlocHideArrivingUntil; // our local disc was used: hide the ser
 var float IGPlus_TlocLastPressTS;       // last translocator fire/alt press (move timeline)
 var float IGPlus_TlocPredictTS;         // when a predicted translocation used the disc up
 var bool IGPlus_DidTranslocate;
+// Kickers and jump pads. A pass along the edge of one can launch the client
+// and miss the server by a fraction of a unit, and the server's correction
+// then pulls the player back down. The client counts the launches it made
+// (IGPlus_KickCount, sent with every move); a move whose count changed tells
+// the server the client was launched on it, and the server launches too if it
+// has the player near that kicker or pad (IGPlus_KickTake).
+var int IGPlus_KickCount;          // client: launches made, 2 bits. Server: the count of the last move run
+// Client: a correction's replay runs our moves again from the server's spot,
+// which can miss the kicker or pad our own frame touched. The move keeps its
+// launch (IGPlus_SavedMove.IGPlus_LaunchA) and the replay makes it again.
+var Actor IGPlus_LiveLaunchA;      // client: launched us this frame (NN_Kicker, NN_swJumpPad)
+var Actor IGPlus_ReplayLaunchA;    // client: launched us in the replay running now
+const IGPLUS_KICK_RIM = 10.0;       // how far outside a kicker or pad the server still follows the client, units
 var bool IGPlus_bTlocPassing; // server: not blocking players after a translocate, until clear of them
 var bool IGPlus_NotifiedTranslocate;
 // Server: [DET-TLOC] log lines (deterministic translocator disagreements).
@@ -3554,6 +3567,10 @@ function IGPlus_ClientReplayMove(IGPlus_SavedMove M) {
 	}
 	IGPlus_OBEnd(true);
 
+	// Our launch on this move, if the replay's own path did not make it.
+	if (M.IGPlus_LaunchA != None && M.IGPlus_LaunchA.bDeleteMe == false && IGPlus_ReplayLaunchA != M.IGPlus_LaunchA)
+		M.IGPlus_LaunchA.PostTouch(self);
+
 	if (M.IGPlus_LiftExitShift != vect(0,0,0))
 		MoveSmooth(M.IGPlus_LiftExitShift);
 	Velocity.Z += M.IGPlus_LiftExitVelZ;
@@ -4371,6 +4388,7 @@ function ClientUpdatePosition()
 	bUpdating = true;
 
 	IGPlus_FreeAcknowledgedMoves(CurrentTimeStamp);
+	IGPlus_ReplayLaunchA = None;
 
 	if (zzbFakeUpdate == false) {
 		CurrentMove = IGPlus_SavedMove(SavedMoves);
@@ -7022,6 +7040,8 @@ function IGPlus_ApplyServerMove(IGPlus_ServerMove SM) {
 	local int ViewPitch;
 	local int ViewYaw;
 	local int ClientTlocCounter;
+	local int ClientKickCount;
+	local vector KickStartLoc;
 	local bool NewbPressedJump;
 	local bool NewbRun;
 	local bool NewbDuck;
@@ -7107,6 +7127,7 @@ function IGPlus_ApplyServerMove(IGPlus_ServerMove SM) {
 		IGPlus_MoveGap = SM.TimeStamp - SM.MoveDeltaTime - CurrentTimeStamp;
 	}
 
+	ClientKickCount =            (SM.MiscData & 0x30000000) >> 28;
 	ClientTlocCounter =          (SM.MiscData & 0x0C000000) >> 26;
 	IGPlus_DetMoveTlocCounter = ClientTlocCounter;
 	bFired         =             (SM.MiscData & 0x02000000) != 0;
@@ -7457,6 +7478,7 @@ function IGPlus_ApplyServerMove(IGPlus_ServerMove SM) {
 	}
 
 	DbgOldBase = Base;
+	KickStartLoc = Location;
 
 	// Predict new position
 	if ((Level.Pauser == "") && (DeltaTime > 0) && (IGPlus_SkipMovesUntilNextTick == false)) {
@@ -7546,6 +7568,8 @@ function IGPlus_ApplyServerMove(IGPlus_ServerMove SM) {
 			TlocCounter = (TlocCounter + 1) & 3;
 			IGPlus_DidTranslocate = false;
 		}
+		if (ClientKickCount != IGPlus_KickCount)
+			IGPlus_KickTake(KickStartLoc, ClientKickCount);
 		IGPlus_DebugLiftJumpTop(DbgOldBase);
 
 		bWasPaused = false;
@@ -7589,6 +7613,67 @@ function IGPlus_ApplyServerMove(IGPlus_ServerMove SM) {
 
 	if (bDetMoveAcceptedForFire)
 		IGPlus_DetFinalizeExpiredPrevWeapon();
+}
+
+// Server: the client was launched on the move just run (its count changed).
+// We launch too from the nearest kicker or swJumpPad whose cylinder, widened
+// by IGPLUS_KICK_RIM, holds us at the start or the end of the move (the
+// client's launch can fall anywhere in it). A launch the server made itself
+// in the second before is that same one: both have their own guard
+// (NN_Kicker.IGPlus_KickedLately, swJumpPad's JumpActor and JumpWait).
+function IGPlus_KickTake(vector StartLoc, int ClientKickCount) {
+	local NN_Kicker K, BestK;
+	local Teleporter T, BestT;
+	local float Gap, BestGap;
+	local Actor A;
+
+	IGPlus_KickCount = ClientKickCount; // one launch per move at most
+	BestGap = IGPLUS_KICK_RIM;
+	foreach AllActors(class'NN_Kicker', K) {
+		if (K.bCollideActors == false || IsA(K.KickedClasses) == false)
+			continue;
+		Gap = FMin(IGPlus_KickRimGap(K, StartLoc), IGPlus_KickRimGap(K, Location));
+		if (Gap <= BestGap) {
+			BestGap = Gap;
+			BestK = K;
+		}
+	}
+	foreach AllActors(class'Teleporter', T) {
+		if (T.Class.Name != 'swJumpPad' || T.bEnabled == false || T.URL == "" || T.bCollideActors == false)
+			continue;
+		Gap = FMin(IGPlus_KickRimGap(T, StartLoc), IGPlus_KickRimGap(T, Location));
+		if (Gap <= BestGap) {
+			BestGap = Gap;
+			BestT = T;
+			BestK = None;
+		}
+	}
+	if (BestT != None) {
+		ClientDebugMessage("Pad launch taken from the client (server) gap="$BestGap);
+		BestT.PostTouch(self);
+		return;
+	}
+	if (BestK == None) {
+		ClientDebugMessage("Launch refused (server): no kicker or pad within"@IGPLUS_KICK_RIM@"uu");
+		return;
+	}
+	if (BestK.IGPlus_KickedLately(self, 1.0))
+		return;
+	ClientDebugMessage("Kick taken from the client (server) gap="$BestGap);
+	if (BestK.Event != '')
+		foreach AllActors(class'Actor', A, BestK.Event)
+			A.Trigger(self, Instigator);
+	BestK.PostTouch(self);
+}
+
+// How far outside actor K's cylinder we would stand at Loc, in units (0 or
+// less: inside), by the test NN_Kicker.Touch uses.
+function float IGPlus_KickRimGap(Actor K, vector Loc) {
+	local vector D;
+
+	D = Loc - K.Location;
+	return FMax(VSize(D * vect(1,1,0)) - (CollisionRadius + K.CollisionRadius),
+		Abs(D.Z) - (CollisionHeight + K.CollisionHeight));
 }
 
 function IGPlus_CheckClientError() {
@@ -8551,8 +8636,8 @@ function IGPlus_DestroyServerMove(IGPlus_ServerMove SM) {
 //  MiscData
 //  0                      7 8         11 12        15 16  17  18  19           23 24  25  26  27 28        31
 // +------------------------+------------+------------+---+---+---+---------------+---+---+------+------------+
-// |          Roll          |    Dodge   |   Physics  |Ju |Du |Run|  MergeCount   |Fi |Alt| Tloc |   Unused   |
-// |                        |    Move    |            | mp| ck|   |               | re|Fir| Count|            |
+// |          Roll          |    Dodge   |   Physics  |Ju |Du |Run|  MergeCount   |Fi |Alt| Tloc | Kick |Unus|
+// |                        |    Move    |            | mp| ck|   |               | re|Fir| Count| Count| ed |
 // +------------------------+------------+------------+---+---+---+---------------+---+---+------+------------+
 //
 //  MiscData2
@@ -12418,6 +12503,14 @@ function xxReplicateMove(
 
 	CorrectTeleporterVelocity();
 
+	// A kicker or pad launched us in this frame: the move keeps it for
+	// replays and ends here, so the launch is at its end as it was here.
+	if (IGPlus_LiveLaunchA != None) {
+		NewMove.IGPlus_LaunchA = IGPlus_LiveLaunchA;
+		IGPlus_LiveLaunchA = None;
+		bForcePacketSplit = true;
+	}
+
 	// Left a moving lift: go where the server has us now, not a ping later.
 	if (ExitLift != None && Base != ExitLift) {
 		IGPlus_LeftMovingLift(ExitLift, NewMove);
@@ -12563,6 +12656,7 @@ function SendSavedMove(IGPlus_SavedMove Move, optional IGPlus_SavedMove OldMove)
 	MoveDeltaTime or_eq (Move.DetWeaponIndex & 0x07) << 1;
 	MoveDeltaTime or_eq (Move.DetChargeData & 0x0F) << 4;
 
+	                   MiscData or_eq ((IGPlus_KickCount & 3) << 28);
 	                   MiscData or_eq (TlocCounter << 26);
 	if (Move.bFire)    MiscData or_eq 0x02000000;
 	if (Move.bAltFire) MiscData or_eq 0x01000000;
