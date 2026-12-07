@@ -6534,6 +6534,13 @@ function IGPlus_EventLog(string S) {
 // the load (at release too: a load cancelled on purpose by a switch, as
 // designed, also shows here). Primary fire on the move path only: grenades and input
 // replication are not watched.
+// Keep a tracked rocket press open while fire is still held or while the
+// server just started a committed primary cycle (e.g. a banked cooldown tap
+// released on the exact move cooldown hit zero, which fires on the next move).
+static final function bool IGPlus_RocketPressStaysOpen(bool bFired, bool bCommittedPrimary) {
+	return bFired || bCommittedPrimary;
+}
+
 function IGPlus_RocketPressTrack(IGPlus_ServerMove SM, Weapon DetWeapon, bool bFired, bool bPress, bool bAfter) {
 	local ST_UT_Eightball EB;
 	local bool bFiredHere;
@@ -6568,7 +6575,7 @@ function IGPlus_RocketPressTrack(IGPlus_ServerMove SM, Weapon DetWeapon, bool bF
 			IGPlus_RPressAt = IGPlus_RPressAt@"ammo="$EB.AmmoType.AmmoAmount;
 		return;
 	}
-	if (IGPlus_RPressTS <= 0.0 || bFired)
+	if (IGPlus_RPressTS <= 0.0 || IGPlus_RocketPressStaysOpen(bFired, EB != None && EB.DetHasCommittedPrimary()))
 		return;
 	bFiredHere = EB != None && EB.DetLastVolleyTS >= IGPlus_RPressTS;
 	if (IGPlus_RPressRel == "") // pressed and let go in one move
@@ -11148,6 +11155,7 @@ function xxClientDetEntryGate(float GateTS, optional Weapon W) {
 
 function IGPlus_DetFinalizeExpiredPrevWeapon(optional bool bForce) {
 	local ST_UT_Eightball Eightball;
+	local ST_ut_biorifle Bio;
 
 	if (IGPlus_DetPrevWeapon == none)
 		return;
@@ -11157,6 +11165,9 @@ function IGPlus_DetFinalizeExpiredPrevWeapon(optional bool bForce) {
 	Eightball = ST_UT_Eightball(IGPlus_DetPrevWeapon);
 	if (Eightball != none)
 		Eightball.DetFinalizeSwitchSettlement();
+	Bio = ST_ut_biorifle(IGPlus_DetPrevWeapon);
+	if (Bio != none)
+		Bio.DetCancelAltCharge();
 	IGPlus_DetPrevWeapon = none;
 	IGPlus_DetPrevWeaponUntilTS = 0.0;
 	IGPlus_DetPrevWeaponStepTS = 0.0;

@@ -337,12 +337,36 @@ simulated function DetApplyClientAmmoRefund(int ServerAmmo) {
 	AmmoType.AmmoAmount = Max(AmmoType.AmmoAmount, RefundFloor);
 }
 
-simulated function int DetGetChargeDataForMove() {
+// Only report a non-zero rocket load while a cycle is active or on the exact
+// step that just fired a volley; later fire-anim, instant-fire, and reload
+// steps carry 0 so stale charge counts do not pollute [DET-ROCKET] or cancels.
+static final function int DetChargeDataForStep(
+	bool bDetActive,
+	bool bCycleActive,
+	bool bJustFiredThisStep,
+	bool bInLoadState,
+	int CachedCharge,
+	int LoadedRockets
+) {
 	local int Charge;
-	Charge = Clamp(DetCachedChargeData, 0, 7);
-	if ((IsInState('ClientFiring') || IsInState('ClientAltFiring')) && ClientRocketsLoaded > Charge)
-		Charge = Clamp(ClientRocketsLoaded, 0, 7);
+
+	if (bDetActive && !bCycleActive && !bJustFiredThisStep)
+		return 0;
+	Charge = Clamp(CachedCharge, 0, 7);
+	if (bInLoadState && LoadedRockets > Charge)
+		Charge = Clamp(LoadedRockets, 0, 7);
 	return Charge;
+}
+
+simulated function int DetGetChargeDataForMove() {
+	return DetChargeDataForStep(
+		IsDetActive(),
+		DetHasCommittedPrimary() || bDetWasAltHeld,
+		DetLastVolleyTS > 0.0 && DetLastVolleyTS == Level.TimeSeconds,
+		IsInState('ClientFiring') || IsInState('ClientAltFiring'),
+		DetCachedChargeData,
+		ClientRocketsLoaded
+	);
 }
 
 simulated function bool DetConsumeClientAmmo(int Amount) {
@@ -1207,14 +1231,17 @@ function DropFrom(vector StartLocation)
 
 function Finish()
 {
-	DetResetPrimaryCycle(true);
-	DetResetAltCycle(true);
+	if (!IsDetActive()) {
+		DetResetPrimaryCycle(true);
+		DetResetAltCycle(true);
+	}
 
 	if (IsPingCompEnabled() && PlayerPawn(Owner) != None)
 	{
 		if (bChangeWeapon)
 			GotoState('DownWeapon');
-		else if ((AmmoType != None) && (AmmoType.AmmoAmount <= 0))
+		else if ((AmmoType != None) && (AmmoType.AmmoAmount <= 0)
+			&& (!IsDetActive() || (!DetHasCommittedPrimary() && !bDetWasAltHeld)))
 		{
 			Pawn(Owner).StopFiring();
 			// Never clobber a weapon choice the player already made
@@ -1986,6 +2013,8 @@ state ClientDetInstantFire
 
 	simulated function EndState()
 	{
+		DetCachedChargeData = 0;
+		ClientRocketsLoaded = 0;
 		bClientDone = false;
 		bRotated = false;
 	}

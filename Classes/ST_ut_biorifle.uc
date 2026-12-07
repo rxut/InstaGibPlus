@@ -71,14 +71,33 @@ simulated function bool IsDetActive() {
 // One owner's deterministic state must never transfer to the next.
 simulated function DetResetDeterministicState() {
 	NextDetFireTS = 0.0;
+	DetCancelAltCharge();
+	DetShotDueTS = 0.0;
+	DetShotInterval = 0.0;
+}
+
+// Cancel an active alt charge without resetting the refire clock (NextDetFireTS).
+simulated function DetCancelAltCharge() {
 	bDetWasAltHeld = false;
 	DetCachedChargeData = 0;
 	DetAltAmmoSpent = 0;
 	DetClientPredictedAmmo = 0;
 	DetAltChargeStartTS = 0.0;
 	DetClientChargeSteps = 0;
-	DetShotDueTS = 0.0;
-	DetShotInterval = 0.0;
+}
+
+// An active paid alt charge owns the last ammo until release: neither Finish
+// nor Idle may auto-switch away for AmmoAmount <= 0 while it is held.
+static final function bool DetShouldAutoSwitchEmpty(bool bDetActive, bool bAltHeld, int AmmoAmount) {
+	if (AmmoAmount > 0)
+		return false;
+	return !(bDetActive && bAltHeld);
+}
+
+// Server-side switch-away cancels an alt charge only once pre-switch predicted
+// moves stop arriving; client-side cancels immediately.
+static final function bool DetShouldCancelSwitchAway(bool bServerSide, bool bClientPredictedStep) {
+	return !bServerSide || !bClientPredictedStep;
 }
 
 function GiveTo(Pawn Other) {
@@ -177,17 +196,15 @@ simulated function bool DetProcessStep(
 	local bool bWantsAlt, bWantsPrimary;
 	local int TargetAmmoSpent;
 
-	// Switching cancels the paid charge. The client stops predicting once it
-	// knows of the switch, so firing it here would be a server-only glob.
+	// Switching cancels the paid charge once pre-switch predicted moves stop.
+	// In-flight client-predicted releases must still fire so both sides agree.
 	if (bDetWasAltHeld
+		&& DetShouldCancelSwitchAway(bServerSide, bClientPredictedStep)
 		&& bbPlayer(Owner) != none
 		&& bbPlayer(Owner).IGPlus_DetSwitchAwayFrom(self)) {
 		if (!bServerSide)
 			StopChargeSound();
-		bDetWasAltHeld = false;
-		DetAltAmmoSpent = 0;
-		DetCachedChargeData = 0;
-		DetAltChargeStartTS = 0.0;
+		DetCancelAltCharge();
 		NextDetFireTS = StepTS + AltShotInterval();
 		DetShotInterval = 0.0;
 		return true;
@@ -297,12 +314,12 @@ function HandleDetServerFire(rotator StepView, vector StepLoc) {
 	PlayerPawn(Owner).PlayRecoil(FiringSpeed);
 	// Mid-switch shot: no fire anim or state change, or the holster schedule
 	// is hijacked (see ST_ShockRifle.HandleDetServerFire).
-	if (!bChangeWeapon && !IsInState('DownWeapon'))
+	if (!bChangeWeapon && !IsInState('DownWeapon') && Pawn(Owner) != None && Pawn(Owner).Weapon == self)
 		DetPlayPrimaryFiringAnim();
 	if (Affector != none)
 		Affector.FireEffect();
 	IGPlus_DetProjectileFire(ProjectileClass, StepLoc, StepView);
-	if (!bChangeWeapon && !IsInState('DownWeapon'))
+	if (!bChangeWeapon && !IsInState('DownWeapon') && Pawn(Owner) != None && Pawn(Owner).Weapon == self)
 		GoToState('NormalFire');
 }
 
@@ -316,7 +333,7 @@ function HandleDetServerAltFire(rotator StepView, vector StepLoc, float CS) {
 		Affector.FireEffect();
 	// Mid-switch shot: no fire anim or state change, or the holster schedule
 	// is hijacked (see ST_ShockRifle.HandleDetServerFire).
-	if (!bChangeWeapon && !IsInState('DownWeapon')) {
+	if (!bChangeWeapon && !IsInState('DownWeapon') && Pawn(Owner) != None && Pawn(Owner).Weapon == self) {
 		PlayAltBurst();
 		GotoState('NormalFire');
 	}
@@ -366,7 +383,7 @@ function Finish()
 {
 	if (IsDetActive())
 	{
-		if (!bChangeWeapon && AmmoType != None && AmmoType.AmmoAmount <= 0)
+		if (!bChangeWeapon && AmmoType != None && DetShouldAutoSwitchEmpty(true, bDetWasAltHeld, AmmoType.AmmoAmount))
 			bbPlayer(Owner).IGPlus_DetHandleOutOfAmmo(self);
 		if (bChangeWeapon)
 			GotoState('DownWeapon');
@@ -513,7 +530,8 @@ simulated function SpawnClientDummyBioGlob(float ClientChargeSize)
 }
 
 // Bounce pending switches to DownWeapon before the inherited Idle label
-// clobbers a manual weapon choice.
+// clobbers a manual weapon choice, and never auto-switch away while a paid
+// deterministic alt charge owns the last ammo.
 state Idle
 {
 	function BeginState()
@@ -521,6 +539,21 @@ state Idle
 		if ( bChangeWeapon || (Pawn(Owner) != None && Pawn(Owner).PendingWeapon != None && Pawn(Owner).PendingWeapon != self) )
 			GotoState('DownWeapon');
 	}
+
+Begin:
+	bPointing = false;
+	if (AmmoType != None && DetShouldAutoSwitchEmpty(IsDetActive(), bDetWasAltHeld, AmmoType.AmmoAmount)) {
+		if (IsDetActive())
+			bbPlayer(Owner).IGPlus_DetHandleOutOfAmmo(self);
+		else
+			Pawn(Owner).SwitchToBestWeapon();
+	}
+	if (!IsDetActive()) {
+		if (Pawn(Owner).bFire != 0) Fire(0.0);
+		if (Pawn(Owner).bAltFire != 0) AltFire(0.0);
+	}
+	Disable('AnimEnd');
+	PlayIdleAnim();
 }
 
 state ClientAltFiring
@@ -735,6 +768,7 @@ function SetSwitchPriority(pawn Other)
 }
 
 simulated function PlaySelect() {
+	DetCancelAltCharge();
 	bForceFire = false;
 	bForceAltFire = false;
 	bCanClientFire = false;
@@ -751,7 +785,8 @@ simulated function PlaySelect() {
 simulated function TweenDown() {
 	local float TweenTime;
 
-	DetResetDeterministicState();
+	if (Role < ROLE_Authority || !IsDetActive())
+		DetCancelAltCharge();
 	TweenTime = 0.05;
 	if (Owner != none && Owner.IsA('bbPlayer') && bbPlayer(Owner).IGPlus_UseFastWeaponSwitch)
 		TweenTime = 0.00;

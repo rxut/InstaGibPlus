@@ -1257,9 +1257,48 @@ function float TestLiftShare(float C, float Fade, int Last, int From) {
 	return Share;
 }
 
+function TestDetChargeAndSwitchRules() {
+	// Eightball: report loaded charge while a cycle is active or on the exact
+	// step that just fired a volley, never on later fire-anim/reload/instant steps.
+	LogTestResult(class'ST_UT_Eightball'.static.DetChargeDataForStep(true, true, false, true, 2, 3) == 3
+		&& class'ST_UT_Eightball'.static.DetChargeDataForStep(true, true, false, false, 4, 0) == 4,
+		"Det_eightball_charge_data_reports_active_load");
+	LogTestResult(class'ST_UT_Eightball'.static.DetChargeDataForStep(true, false, true, true, 2, 2) == 2
+		&& class'ST_UT_Eightball'.static.DetChargeDataForStep(true, false, true, false, 1, 1) == 1,
+		"Det_eightball_charge_data_preserved_on_release_step");
+	LogTestResult(class'ST_UT_Eightball'.static.DetChargeDataForStep(true, false, false, true, 2, 2) == 0
+		&& class'ST_UT_Eightball'.static.DetChargeDataForStep(true, false, false, false, 1, 1) == 0,
+		"Det_eightball_charge_data_zero_after_fire_step");
+	LogTestResult(class'ST_UT_Eightball'.static.DetChargeDataForStep(false, false, false, true, 2, 3) == 3,
+		"Det_eightball_charge_data_keeps_legacy_when_det_inactive");
+
+	// Rocket press tracker: stays open while fire is held or while a banked
+	// cooldown tap just started a committed load, closes once resolved.
+	LogTestResult(class'bbPlayer'.static.IGPlus_RocketPressStaysOpen(true, false)
+		&& class'bbPlayer'.static.IGPlus_RocketPressStaysOpen(false, true)
+		&& class'bbPlayer'.static.IGPlus_RocketPressStaysOpen(false, false) == false,
+		"Det_rocket_press_tracker_waits_for_committed_load");
+
+	// BioRifle: a live paid alt charge owns the last ammo until release.
+	LogTestResult(class'ST_ut_biorifle'.static.DetShouldAutoSwitchEmpty(true, true, 0) == false,
+		"Det_bio_does_not_auto_switch_while_alt_charge_holds_last_ammo");
+	LogTestResult(class'ST_ut_biorifle'.static.DetShouldAutoSwitchEmpty(true, false, 0)
+		&& class'ST_ut_biorifle'.static.DetShouldAutoSwitchEmpty(false, true, 0)
+		&& class'ST_ut_biorifle'.static.DetShouldAutoSwitchEmpty(true, false, 1) == false,
+		"Det_bio_auto_switches_when_empty_and_not_charging");
+
+	// BioRifle: server keeps alt charge alive for pre-switch client-predicted steps
+	// so an in-flight release fires; unpredicted/closed-window or client steps cancel.
+	LogTestResult(class'ST_ut_biorifle'.static.DetShouldCancelSwitchAway(true, true) == false
+		&& class'ST_ut_biorifle'.static.DetShouldCancelSwitchAway(true, false)
+		&& class'ST_ut_biorifle'.static.DetShouldCancelSwitchAway(false, true),
+		"Det_bio_switch_away_keeps_in_flight_predicted_release");
+}
+
 event int main(string Params) {
 	TestDataBuffer();
 	TestDetEffectiveAnimTime();
+	TestDetChargeAndSwitchRules();
 	TestTranslocatorFireMerging();
 	TestTelefragOverlap();
 	TestLocationOffsetFixVersions();
