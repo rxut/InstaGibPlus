@@ -9451,7 +9451,7 @@ function IGPlus_ClientShotTraceDebug(Actor Other, Actor Drawn, bool bRule, vecto
 	local int i;
 	local PlayerReplicationInfo PRI;
 	local bbPlayer P, Best;
-	local vector Dir;
+	local vector Dir, DrawnLoc;
 	local float Gap, RuleGap, BestGap, BestRuleGap;
 	local string S;
 
@@ -9468,7 +9468,12 @@ function IGPlus_ClientShotTraceDebug(Actor Other, Actor Drawn, bool bRule, vecto
 			if (bbPlayer(Other) != None || bbPlayer(Drawn) != None) {
 				if (P != Best) continue;
 			}
-			Gap = IGPlus_LineCylinderGap(StartTrace, Dir, P.IGPlus_CurrentLocation(), P.CollisionRadius, P.CollisionHeight);
+			// rule=picture tests the shot where the frame drew them.
+			if (bPicture && P.IGPlus_bPRTRuleDbgValid)
+				DrawnLoc = P.IGPlus_PRTRuleDbgLoc;
+			else
+				DrawnLoc = P.IGPlus_CurrentLocation();
+			Gap = IGPlus_LineCylinderGap(StartTrace, Dir, DrawnLoc, P.CollisionRadius, P.CollisionHeight);
 			RuleGap = Gap;
 			if (bRule && P.IGPlus_bPRTRuleDbgValid)
 				RuleGap = IGPlus_LineCylinderGap(StartTrace, Dir, P.IGPlus_PRTRuleDbgLoc, P.CollisionRadius, P.CollisionHeight);
@@ -9494,10 +9499,14 @@ function IGPlus_ClientShotTraceDebug(Actor Other, Actor Drawn, bool bRule, vecto
 		ClientDebugMessage("Own trace:"@S@"target=none");
 		return;
 	}
-	S = S@"target="$Best.PlayerReplicationInfo.PlayerName@"drawnGap="$IGPlus_Fmt1(BestGap)@"drawnLoc="$IGPlus_FmtVec1(Best.IGPlus_CurrentLocation());
+	if (bPicture && Best.IGPlus_bPRTRuleDbgValid)
+		DrawnLoc = Best.IGPlus_PRTRuleDbgLoc;
+	else
+		DrawnLoc = Best.IGPlus_CurrentLocation();
+	S = S@"target="$Best.PlayerReplicationInfo.PlayerName@"drawnGap="$IGPlus_Fmt1(BestGap)@"drawnLoc="$IGPlus_FmtVec1(DrawnLoc);
 	if (bRule && Best.IGPlus_bPRTRuleDbgValid)
 		S = S@"ruleGap="$IGPlus_Fmt1(BestRuleGap)@"ruleLoc="$IGPlus_FmtVec1(Best.IGPlus_PRTRuleDbgLoc)
-			@"apart="$IGPlus_Fmt1(VSize(Best.IGPlus_PRTRuleDbgLoc - Best.IGPlus_CurrentLocation()))
+			@"apart="$IGPlus_Fmt1(VSize(Best.IGPlus_PRTRuleDbgLoc - DrawnLoc))
 			@"updAge="$IGPlus_Fmt1(1000.0 * Best.IGPlus_PRTRuleDbgAge)@"lead="$IGPlus_Fmt1(1000.0 * Best.IGPlus_PRTRuleDbgLead)@"tickLag="$Best.IGPlus_PRTRuleDbgLag
 			@"prev="$Best.IGPlus_bPRTRuleDbgPrev@"vel="$IGPlus_FmtVec1(Best.IGPlus_PRTRuleDbgVel)
 			@"velChange="$int(VSize(Best.IGPlus_LocationOffsetFix_ServerVelocity - Best.IGPlus_LocationOffsetFix_PrevServerVelocity))
