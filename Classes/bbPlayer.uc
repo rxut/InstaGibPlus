@@ -8199,8 +8199,9 @@ function IGPlus_ABIntercept(
 // Server: run the oldest queued move, as if it arrived now.
 function IGPlus_ABRunHead() {
 	local IGPlus_ServerMove SM;
-	local float CopyTS;
-	local int CopyView, CopyData, CopyPRT;
+	local float CopyTS, RedoTS, RedoSpotTS;
+	local int CopyView, CopyData, CopyPRT, RedoData;
+	local vector RedoSpot;
 
 	SM = IGPlus_ABHead;
 	if (SM == none)
@@ -8211,6 +8212,11 @@ function IGPlus_ABRunHead() {
 	IGPlus_ABHeld = false;
 	IGPlus_ABLastRun = Level.TimeSeconds;
 	IGPlus_ABPlaying = true;
+	// A translocator action that came for a newer move waits for it too.
+	RedoTS = IGPlus_DetRedoMoreTS;
+	RedoData = IGPlus_DetRedoMoreData;
+	RedoSpotTS = IGPlus_DetRedoMoreSpotTS;
+	RedoSpot = IGPlus_DetRedoMoreSpot;
 	IGPlus_DetRedoMoreTS = SM.DetRedo2TS;
 	IGPlus_DetRedoMoreData = SM.DetRedo2Data;
 	IGPlus_DetRedoMoreSpotTS = SM.DetRedoSpotTS;
@@ -8243,6 +8249,10 @@ function IGPlus_ABRunHead() {
 		SM.PRTData);
 	IGPlus_ABPlaying = false;
 	IGPlus_DestroyServerMove(SM);
+	IGPlus_DetRedoMoreTS = RedoTS;
+	IGPlus_DetRedoMoreData = RedoData;
+	IGPlus_DetRedoMoreSpotTS = RedoSpotTS;
+	IGPlus_DetRedoMoreSpot = RedoSpot;
 	if (CopyTS > 0.0) {
 		IGPlus_ShotCopyTS = CopyTS;
 		IGPlus_ShotCopyView = CopyView;
