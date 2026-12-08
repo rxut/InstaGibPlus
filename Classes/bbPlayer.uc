@@ -1199,6 +1199,7 @@ var vector IGPlus_TI_RunLoc;         // where the run on has the body
 var vector IGPlus_TI_RunVel;         // and its velocity
 var vector IGPlus_TI_RunOff;         // after a run on: how far it was off, taken out over the next frames
 var bool IGPlus_TI_bRunOn;           // a run on is under way
+var float IGPlus_TI_PendingDelta;    // our client: frame time since the last drawing, for PreRender's pass over the other players
 // The crouch that came with each update, and the one that goes with the tick
 // position drawn: the older update's, as the server takes the older snapshot's.
 var byte IGPlus_TI_Duck[32];
@@ -16186,6 +16187,8 @@ function xxPlayerTickEvents(float DeltaTime)
 			IGPlus_TI_StRecvFrames++;
 			IGPlus_TI_StRecvSum += IGPlus_TI_Recv;
 			IGPlus_TI_StRecvMax = FMax(IGPlus_TI_StRecvMax, IGPlus_TI_Recv);
+			if (Level.Pauser == "")
+				IGPlus_TI_PendingDelta = FMin(IGPlus_TI_PendingDelta + DeltaTime, 0.25);
 			// enableDebugData: one line per other player every 30 seconds.
 			if (bDrawDebugData && Level.TimeSeconds >= IGPlus_TI_StNextLine) {
 				IGPlus_TI_LogStats(IGPlus_TI_StNextLine > 0.0);
@@ -16777,9 +16780,11 @@ event PreRender( canvas zzCanvas )
 
 	Super.PreRender(zzCanvas);
 
-	// Tick does not get called when the game is paused, so this is here to
-	// ensure players are visible during pauses
-	IGPlus_LocationOffsetFix_AfterAll(0);
+	// The other players, once a frame after every actor has ticked, so each
+	// is drawn from this frame's tick clock whatever order they tick in.
+	// Also keeps them visible during pauses (Tick does not run then).
+	IGPlus_LocationOffsetFix_AfterAll(IGPlus_TI_PendingDelta);
+	IGPlus_TI_PendingDelta = 0.0;
 	// Our own model, drawn in behind view (FlipAnimationFix). PostRender puts the
 	// engine's animation back.
 	if (Level.NetMode == NM_Client && Role == ROLE_AutonomousProxy) {
@@ -17205,6 +17210,8 @@ function IGPlus_LocationOffsetFix_AfterAll(float DeltaTime) {
 // This event is only executed on Pawns with Role=ROLE_SimulatedProxy
 // PlayerTick is used if Role=ROLE_AutonomousProxy or ROLE_Authority
 simulated event Tick(float DeltaTime) {
+	local bool bTIPass;
+
 	if (IGPlus_MeshRepairPending && PlayerReplicationInfo != none) {
 		IGPlus_MeshRepairPending = false;
 		if (Mesh == IGPlus_MeshRepairOld && default.Mesh != none
@@ -17273,14 +17280,16 @@ simulated event Tick(float DeltaTime) {
 		AnimFrame = 0.0;
 	}
 
+	// With Tick Interpolation on a player's client, our PreRender places this
+	// player (IGPlus_TI_After) and IGPlus_TI_AnimAfter does the flip fix.
+	bTIPass = IGPlus_TI_Use() && bbPlayer(GetLocalPlayer()) != None;
 	if (IGPlus_TI_Use()) {
-		if (IGPlus_LocationOffsetFix_Moved)
+		if (bTIPass == false && IGPlus_LocationOffsetFix_Moved)
 			IGPlus_TI_After(DeltaTime);
 	} else if (IGPlus_LOFActive() || IGPlus_LocationOffsetFix_Moved) {
 		IGPlus_LocationOffsetFix_After(DeltaTime);
 	}
-	// With Tick Interpolation on a player's client IGPlus_TI_AnimAfter has done this.
-	if (Role == ROLE_SimulatedProxy && Level.NetMode == NM_Client)
+	if (bTIPass == false && Role == ROLE_SimulatedProxy && Level.NetMode == NM_Client)
 		IGPlus_FlipFix_Plain();
 	IGPlus_PB_Seq = AnimSequence;
 	IGPlus_PB_Mesh = Mesh;
@@ -17313,6 +17322,8 @@ simulated function IGPlus_TI_Rebase() {
 			P.IGPlus_TI_Tick[i] -= Shift;
 		P.IGPlus_TI_DrawnR -= float(Shift);
 		P.IGPlus_ShownR -= float(Shift);
+		if (P.IGPlus_TI_Over > 0.0)
+			P.IGPlus_TI_OverTick -= Shift;
 	}
 }
 // A tick position as the whole number it stands for, for a log line.
