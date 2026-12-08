@@ -502,7 +502,7 @@ defaultproperties
 	ShockProjectileHealth=30
 	ShockComboDamage=165
 	ShockComboHurtRadius=250
-	ShockComboRewindMax=0
+	ShockComboRewindMax=250
 	ShockComboMomentum=1.0
 
 	BioSelectTime=0.488889
@@ -566,7 +566,7 @@ defaultproperties
 	bEnableFireTimeOrder=False
 	PreciseRewindTimeMaxDeviationMs=60
 	
-	PingCompensationMax=200
+	PingCompensationMax=250
 
 	bEnableAnimationAdaptiveHeadHitbox=False
 }

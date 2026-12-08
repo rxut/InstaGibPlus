@@ -661,7 +661,7 @@ defaultproperties
 	bEnableFireTimeOrder=False
 	PreciseRewindTimeMaxDeviationMs=60
 	
-	PingCompensationMax=200
+	PingCompensationMax=250
 
 	bEnableAnimationAdaptiveHeadHitbox=False
 }
