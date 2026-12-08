@@ -7576,8 +7576,12 @@ function IGPlus_ApplyServerMove(IGPlus_ServerMove SM) {
 			TlocCounter = (TlocCounter + 1) & 3;
 			IGPlus_DidTranslocate = false;
 		}
-		if (ClientKickCount != IGPlus_KickCount)
-			IGPlus_KickTake(KickStartLoc, ClientKickCount);
+		if (ClientKickCount != IGPlus_KickCount) {
+			if (Health > 0)
+				IGPlus_KickTake(KickStartLoc, ClientKickCount);
+			else
+				IGPlus_KickCount = ClientKickCount;
+		}
 		IGPlus_DebugLiftJumpTop(DbgOldBase);
 
 		bWasPaused = false;
@@ -7621,6 +7625,14 @@ function IGPlus_ApplyServerMove(IGPlus_ServerMove SM) {
 
 	if (bDetMoveAcceptedForFire)
 		IGPlus_DetFinalizeExpiredPrevWeapon();
+}
+
+// Keep bits for a move that arrived in state Dying: KickCount stays so the
+// server does not see a bogus launch on death and again on respawn.
+static function int IGPlus_DyingKeepMiscData(int MiscData, bool bTradeAllowed) {
+	if (bTradeAllowed)
+		return MiscData & 0x33F8FFFF;
+	return MiscData & 0x3000FFFF;
 }
 
 // Server: the client was launched on the move just run (its count changed).
@@ -15719,13 +15731,13 @@ state Dying
 			return;
 		IGPlus_ABSeen = IGPlus_ABPlaying == false;
 
-		KeepData = MiscData & 0xFFFF;      // drop held fire
+		KeepData = IGPlus_DyingKeepMiscData(MiscData, false); // drop held fire, keep KickCount
 		KeepData2 = MiscData2 & 0x3FFFFFFF; // drop force taps too, or Det weapons shoot from the grave
 		bFireInput = (MiscData & 0x03000000) != 0 || (MiscData2 & 0xC0000000) != 0;
 		// A trade (bEnableAllWeaponTrades): this shot was fired before we
 		// died, by the NewNet weapons' rule. Its fire and merge bits stay.
 		if (IGPlus_DetTradeAllowed()) {
-			KeepData = MiscData & 0x03F8FFFF;
+			KeepData = IGPlus_DyingKeepMiscData(MiscData, true);
 			KeepData2 = MiscData2;
 			// One line a death: held fire sends this on every move.
 			if (bFireInput && IGPlus_bDetTradeLogged == false) {

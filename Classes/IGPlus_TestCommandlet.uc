@@ -1295,10 +1295,34 @@ function TestDetChargeAndSwitchRules() {
 		"Det_bio_switch_away_keeps_in_flight_predicted_release");
 }
 
+function TestDyingKeepMiscData() {
+	local int Misc, Keep;
+
+	// KickCount=3 (bits 28-29), TlocCounter=2 (bits 26-27), Fire+AltFire (24-25),
+	// MergeCount=5 (19-23), Run+Duck+Jump (16-18), low 16 bits = 0x1234.
+	Misc = (3 << 28) | (2 << 26) | 0x03000000 | (5 << 19) | 0x00070000 | 0x1234;
+
+	Keep = class'bbPlayer'.static.IGPlus_DyingKeepMiscData(Misc, false);
+	LogTestResult(((Keep & 0x30000000) >> 28) == 3
+		&& (Keep & 0x0C000000) == 0
+		&& (Keep & 0x03FF0000) == 0
+		&& (Keep & 0xFFFF) == 0x1234,
+		"Dying_keeps_kick_count_and_drops_fire_tloc_and_buttons");
+
+	Keep = class'bbPlayer'.static.IGPlus_DyingKeepMiscData(Misc, true);
+	LogTestResult(((Keep & 0x30000000) >> 28) == 3
+		&& (Keep & 0x0C000000) == 0
+		&& (Keep & 0x03F80000) == (0x03000000 | (5 << 19))
+		&& (Keep & 0x00070000) == 0
+		&& (Keep & 0xFFFF) == 0x1234,
+		"Dying_trade_keeps_kick_count_fire_and_merge");
+}
+
 event int main(string Params) {
 	TestDataBuffer();
 	TestDetEffectiveAnimTime();
 	TestDetChargeAndSwitchRules();
+	TestDyingKeepMiscData();
 	TestTranslocatorFireMerging();
 	TestTelefragOverlap();
 	TestLocationOffsetFixVersions();
