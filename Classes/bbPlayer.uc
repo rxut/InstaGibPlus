@@ -9453,7 +9453,7 @@ function IGPlus_ClientShotTraceDebug(Actor Other, Actor Drawn, bool bRule, vecto
 			if (bbPlayer(Other) != None || bbPlayer(Drawn) != None) {
 				if (P != Best) continue;
 			}
-			Gap = IGPlus_LineCylinderGap(StartTrace, Dir, P.Location, P.CollisionRadius, P.CollisionHeight);
+			Gap = IGPlus_LineCylinderGap(StartTrace, Dir, P.IGPlus_CurrentLocation(), P.CollisionRadius, P.CollisionHeight);
 			RuleGap = Gap;
 			if (bRule && P.IGPlus_bPRTRuleDbgValid)
 				RuleGap = IGPlus_LineCylinderGap(StartTrace, Dir, P.IGPlus_PRTRuleDbgLoc, P.CollisionRadius, P.CollisionHeight);
@@ -9479,10 +9479,10 @@ function IGPlus_ClientShotTraceDebug(Actor Other, Actor Drawn, bool bRule, vecto
 		ClientDebugMessage("Own trace:"@S@"target=none");
 		return;
 	}
-	S = S@"target="$Best.PlayerReplicationInfo.PlayerName@"drawnGap="$IGPlus_Fmt1(BestGap)@"drawnLoc="$IGPlus_FmtVec1(Best.Location);
+	S = S@"target="$Best.PlayerReplicationInfo.PlayerName@"drawnGap="$IGPlus_Fmt1(BestGap)@"drawnLoc="$IGPlus_FmtVec1(Best.IGPlus_CurrentLocation());
 	if (bRule && Best.IGPlus_bPRTRuleDbgValid)
 		S = S@"ruleGap="$IGPlus_Fmt1(BestRuleGap)@"ruleLoc="$IGPlus_FmtVec1(Best.IGPlus_PRTRuleDbgLoc)
-			@"apart="$IGPlus_Fmt1(VSize(Best.IGPlus_PRTRuleDbgLoc - Best.Location))
+			@"apart="$IGPlus_Fmt1(VSize(Best.IGPlus_PRTRuleDbgLoc - Best.IGPlus_CurrentLocation()))
 			@"updAge="$IGPlus_Fmt1(1000.0 * Best.IGPlus_PRTRuleDbgAge)@"lead="$IGPlus_Fmt1(1000.0 * Best.IGPlus_PRTRuleDbgLead)@"tickLag="$Best.IGPlus_PRTRuleDbgLag
 			@"prev="$Best.IGPlus_bPRTRuleDbgPrev@"vel="$IGPlus_FmtVec1(Best.IGPlus_PRTRuleDbgVel)
 			@"velChange="$int(VSize(Best.IGPlus_LocationOffsetFix_ServerVelocity - Best.IGPlus_LocationOffsetFix_PrevServerVelocity))
