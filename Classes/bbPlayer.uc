@@ -7963,6 +7963,9 @@ function IGPlus_ABLog(string What) {
 function IGPlus_ABNoteArrival(float Late, float Gap, float MoveLen, float Tick) {
 	local float Ms, Ticks, Slack;
 
+	if (zzUTPure != None && zzUTPure.Settings.bUTPureEnabled && zzbGameStarted == false)
+		return;
+
 	Ms = 1000.0 * Late / Level.TimeDilation;
 	Ticks = Late / Tick;
 	IGPlus_ABStatMoves++;
