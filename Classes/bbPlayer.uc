@@ -1161,18 +1161,18 @@ var bool IGPlus_bPRTShotPast;        // and whether the target was drawn past it
 var bool IGPlus_bPRTShotHeld;        // and whether it stood still there, held by the server
 var float IGPlus_PRTShotDelay;       // and how many ticks behind its newest update it was drawn
 var int IGPlus_PRTShotSpan;          // and the two updates it was drawn between
-// Client, on another player's pawn: its last 16 updates with their tick numbers, oldest first from IGPlus_TI_Head - IGPlus_TI_Num.
-// 16 covers the longest delay (IGPLUS_TI_MAX_DELAY) with an update in every tick.
-var int IGPlus_TI_Tick[16];
-var vector IGPlus_TI_Loc[16];
-var vector IGPlus_TI_Vel[16];
+// Client, on another player's pawn: its last 32 updates with their tick numbers, oldest first from IGPlus_TI_Head - IGPlus_TI_Num.
+// 32 covers the longest delay (IGPLUS_TI_MAX_DELAY) plus the clock hold (IGPLUS_TI_RECV_MAX) with an update in every tick.
+var int IGPlus_TI_Tick[32];
+var vector IGPlus_TI_Loc[32];
+var vector IGPlus_TI_Vel[32];
 var int IGPlus_TI_Head, IGPlus_TI_Num;
 var bool IGPlus_TI_bHasByte;
 var byte IGPlus_TI_LastByte;
 // The move time of each update in seconds, counted on from its first update
 // (IGPlus_NetMoveT), and how far the newest update's move time is from an
 // even pace, in seconds (IGPlus_TI_Pace).
-var float IGPlus_TI_MT[16];
+var float IGPlus_TI_MT[32];
 var byte IGPlus_TI_LastMT;
 var float IGPlus_TI_Dev;
 // The moment this player is drawn at, as a move time (IGPlus_TI_Pace), and
@@ -1201,15 +1201,15 @@ var vector IGPlus_TI_RunOff;         // after a run on: how far it was off, take
 var bool IGPlus_TI_bRunOn;           // a run on is under way
 // The crouch that came with each update, and the one that goes with the tick
 // position drawn: the older update's, as the server takes the older snapshot's.
-var byte IGPlus_TI_Duck[16];
+var byte IGPlus_TI_Duck[32];
 // The lift each update found this player on (none off a lift), and the lift
 // their drawn height takes travel from with the moment it stopped, for
 // IGPlus_TI_LiftShift.
-var Actor IGPlus_TI_Base[16];
+var Actor IGPlus_TI_Base[32];
 // 1: that update found them in the air (falling). Carried on from it they fall,
 // by the gravity of the zone they were last drawn in. (When the carried spot
 // is worked out the pawn is parked outside the map, in no zone of its own.)
-var byte IGPlus_TI_Air[16];
+var byte IGPlus_TI_Air[32];
 var float IGPlus_TI_GravZ;
 var Mover IGPlus_TI_Lift;
 var bool IGPlus_TI_bLiftMoving;
@@ -1218,10 +1218,10 @@ var byte IGPlus_TI_DrawnDuck;
 var byte IGPlus_ShownDuck;
 // The animation as the engine plays it (the newest the server sent), noted
 // frame by frame, so the body's animation is drawn from the same moment as its spot.
-var name IGPlus_TI_AnimSeqH[64];
-var float IGPlus_TI_AnimFrameH[64];
-var float IGPlus_TI_AnimTimeH[64];
-var float IGPlus_TI_AnimTweenH[64];  // the blend rate that went with it (IGPlus_FlipFix_Apply)
+var name IGPlus_TI_AnimSeqH[128];
+var float IGPlus_TI_AnimFrameH[128];
+var float IGPlus_TI_AnimTimeH[128];
+var float IGPlus_TI_AnimTweenH[128];  // the blend rate that went with it (IGPlus_FlipFix_Apply)
 var int IGPlus_TI_AnimHead, IGPlus_TI_AnimNum;
 var name IGPlus_TI_RawSeq, IGPlus_TI_ShownSeq;
 var float IGPlus_TI_RawFrame, IGPlus_TI_ShownFrame, IGPlus_TI_ShownTween;
@@ -9484,7 +9484,7 @@ function IGPlus_ClientShotTraceDebug(Actor Other, Actor Drawn, bool bRule, vecto
 	if (IGPlus_EnableTickInterp)
 		S = S@"shownR="$IGPlus_TI_Str(Best.IGPlus_ShownR, IGPlus_TI_TickBase)@"past="$Best.IGPlus_bShownPast@"all="$((Best.IGPlus_ShownSpan & IGPLUS_TI_SPAN_ALL) != 0)@"held="$Best.IGPlus_bShownHeld@"duck="$Best.IGPlus_ShownDuck
 			@"ticks="$(IGPlus_TI_TickBase + IGPlus_TI_SpanFirst(int(Best.IGPlus_ShownR), Best.IGPlus_ShownSpan, Best.IGPlus_bShownPast))$"-"$(IGPlus_TI_TickBase + int(Best.IGPlus_ShownR) + 1 + ((Best.IGPlus_ShownSpan >> 2) & 3))
-			@"newTick="$(IGPlus_TI_TickBase + Best.IGPlus_TI_Tick[(Best.IGPlus_TI_Head - 1) & 15])@"delay="$IGPlus_Fmt1(Best.IGPlus_TI_Delay)
+			@"newTick="$(IGPlus_TI_TickBase + Best.IGPlus_TI_Tick[(Best.IGPlus_TI_Head - 1) & 31])@"delay="$IGPlus_Fmt1(Best.IGPlus_TI_Delay)
 			@"tickMs="$IGPlus_Fmt1(1000.0 * IGPlus_TI_TickLen);
 	ClientDebugMessage("Own trace:"@S);
 }
@@ -17369,7 +17369,7 @@ simulated function float IGPlus_TI_Pace(float R, float TickLen, float DeltaTime)
 		IGPlus_TI_bMu = false;
 		return R;
 	}
-	B = (IGPlus_TI_Head - 1) & 15;
+	B = (IGPlus_TI_Head - 1) & 31;
 	// The move time that goes with R: the newest update's, moved by the ticks
 	// between, less what that update is off the even pace.
 	Mu = IGPlus_TI_MT[B] + (R - float(IGPlus_TI_Tick[B])) * TickLen - IGPlus_TI_Dev;
@@ -17379,7 +17379,7 @@ simulated function float IGPlus_TI_Pace(float R, float TickLen, float DeltaTime)
 	// from that moment.
 	if (IGPlus_TI_Over > 0.0 && IGPlus_TI_bMu && IGPlus_TI_Tick[B] != IGPlus_TI_OverTick) {
 		for (i = IGPlus_TI_Num - 1; i >= 0; i--) {
-			A = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 15;
+			A = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 31;
 			if (IGPlus_TI_Tick[A] == IGPlus_TI_OverTick) {
 				IGPlus_TI_Mu = FMin(Mu, IGPlus_TI_MT[A] + FMin(IGPlus_TI_Mu - IGPlus_TI_MT[A], IGPLUS_TI_CARRY_SEC) + IGPlus_TI_Over);
 				break;
@@ -17426,8 +17426,8 @@ simulated function float IGPlus_TI_Pace(float R, float TickLen, float DeltaTime)
 	if (Mu >= IGPlus_TI_MT[B])
 		return float(IGPlus_TI_Tick[B]) + (Mu - IGPlus_TI_MT[B]) / TickLen;
 	for (i = IGPlus_TI_Num - 1; i > 0; i--) {
-		B = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 15;
-		A = (B - 1) & 15;
+		B = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 31;
+		A = (B - 1) & 31;
 		if (Mu >= IGPlus_TI_MT[A]) {
 			if (IGPlus_TI_Tick[B] <= IGPlus_TI_Tick[A] || IGPlus_TI_MT[B] <= IGPlus_TI_MT[A])
 				return float(IGPlus_TI_Tick[A]);
@@ -17436,7 +17436,7 @@ simulated function float IGPlus_TI_Pace(float R, float TickLen, float DeltaTime)
 			return float(IGPlus_TI_Tick[A]) + float(IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A]) * IGPlus_TI_PaceAlpha;
 		}
 	}
-	return float(IGPlus_TI_Tick[(IGPlus_TI_Head - IGPlus_TI_Num) & 15]);
+	return float(IGPlus_TI_Tick[(IGPlus_TI_Head - IGPlus_TI_Num) & 31]);
 }
 
 // The spot IGPlus_TI_Pace found, drawn from the two updates and the part of
@@ -17449,7 +17449,7 @@ simulated function vector IGPlus_TI_SamplePaced(float TickLen) {
 	if (IGPlus_TI_PaceA < 0)
 		return IGPlus_TI_Sample(IGPlus_TI_DrawnR, TickLen, IGPlus_TI_bDrawnHeld);
 	A = IGPlus_TI_PaceA;
-	B = (A + 1) & 15;
+	B = (A + 1) & 31;
 	if (IGPlus_TI_IsJump(IGPlus_TI_Loc[A], IGPlus_TI_Loc[B], IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A], TickLen))
 		return IGPlus_TI_Loc[A];
 	return IGPlus_TI_Loc[A] + (IGPlus_TI_Loc[B] - IGPlus_TI_Loc[A]) * IGPlus_TI_PaceAlpha;
@@ -17466,15 +17466,15 @@ simulated function vector IGPlus_TI_Sample(float R, float TickLen, optional bool
 
 	if (IGPlus_TI_Num == 0)
 		return IGPlus_LocationOffsetFix_OldLocation;
-	B = (IGPlus_TI_Head - 1) & 15;
+	B = (IGPlus_TI_Head - 1) & 31;
 	if (IGPlus_TI_GravZ == 0.0)
 		IGPlus_TI_GravZ = Level.ZoneGravity.Z;
 	if (R >= float(IGPlus_TI_Tick[B]))
 		return IGPlus_TI_CarrySpot(self, IGPlus_TI_Loc[B], IGPlus_TI_Vel[B], IGPlus_TI_CarryTicks(R - float(IGPlus_TI_Tick[B]), bHeld) * TickLen,
 			IGPlus_TI_Air[B] != 0, IGPlus_TI_GravZ, default.CollisionHeight);
 	for (i = IGPlus_TI_Num - 1; i > 0; i--) {
-		B = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 15;
-		A = (B - 1) & 15;
+		B = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 31;
+		A = (B - 1) & 31;
 		if (R >= float(IGPlus_TI_Tick[A])) {
 			if (IGPlus_TI_Tick[B] <= IGPlus_TI_Tick[A])
 				return IGPlus_TI_Loc[B];
@@ -17484,7 +17484,7 @@ simulated function vector IGPlus_TI_Sample(float R, float TickLen, optional bool
 				* ((R - float(IGPlus_TI_Tick[A])) / float(IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A]));
 		}
 	}
-	return IGPlus_TI_Loc[(IGPlus_TI_Head - IGPlus_TI_Num) & 15];
+	return IGPlus_TI_Loc[(IGPlus_TI_Head - IGPlus_TI_Num) & 31];
 }
 
 // The two updates IGPlus_TI_Sample draws between at tick position R, for the
@@ -17495,12 +17495,12 @@ simulated function int IGPlus_TI_SpanAt(float R) {
 
 	if (IGPlus_TI_Num == 0)
 		return 0;
-	B = (IGPlus_TI_Head - 1) & 15;
+	B = (IGPlus_TI_Head - 1) & 31;
 	if (R >= float(IGPlus_TI_Tick[B]))
 		return Clamp(int(R) - IGPlus_TI_Tick[B], 0, 31);
 	for (i = IGPlus_TI_Num - 1; i > 0; i--) {
-		B = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 15;
-		A = (B - 1) & 15;
+		B = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 31;
+		A = (B - 1) & 31;
 		if (R >= float(IGPlus_TI_Tick[A]))
 			return IGPlus_TI_Span(int(R), IGPlus_TI_Tick[A], IGPlus_TI_Tick[B]);
 	}
@@ -17521,7 +17521,7 @@ simulated function float IGPlus_TI_LiftShare(float C, float Fade, float TickLen,
 
 	Hi = C;
 	for (i = IGPlus_TI_Num - 1; i >= 0; i--) {
-		A = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 15;
+		A = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 31;
 		if (float(IGPlus_TI_Tick[A]) > C)
 			continue;
 		if (M == None)
@@ -17530,12 +17530,12 @@ simulated function float IGPlus_TI_LiftShare(float C, float Fade, float TickLen,
 			return Share;
 		if (i == 0)
 			break;
-		B = (A - 1) & 15;
+		B = (A - 1) & 31;
 		if (IGPlus_TI_IsJump(IGPlus_TI_Loc[B], IGPlus_TI_Loc[A], IGPlus_TI_Tick[A] - IGPlus_TI_Tick[B], TickLen))
 			return Share;
 	}
 	if (IGPlus_TI_Num > 0) {
-		A = (IGPlus_TI_Head - IGPlus_TI_Num) & 15;
+		A = (IGPlus_TI_Head - IGPlus_TI_Num) & 31;
 		IGPlus_TI_LiftWalk(Hi - 1000.0, Hi, C, Fade, M != None && IGPlus_TI_Base[A] == M, Share);
 	}
 	return Share;
@@ -17594,11 +17594,11 @@ simulated function byte IGPlus_TI_DuckAt(float R) {
 	if (IGPlus_TI_Num == 0)
 		return DuckFractionRepl;
 	for (i = IGPlus_TI_Num - 1; i >= 0; i--) {
-		A = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 15;
+		A = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 31;
 		if (R >= float(IGPlus_TI_Tick[A]))
 			return IGPlus_TI_Duck[A];
 	}
-	return IGPlus_TI_Duck[(IGPlus_TI_Head - IGPlus_TI_Num) & 15];
+	return IGPlus_TI_Duck[(IGPlus_TI_Head - IGPlus_TI_Num) & 31];
 }
 
 // The crouch a hit test uses for this player. On a client with Tick
@@ -18510,17 +18510,17 @@ simulated function IGPlus_TI_AnimAfter(float Delay) {
 	// drawn after it: the notes start again with the first frame they are shown, as
 	// their spots do (IGPlus_TI_After). Kept, the first drawing delay after a respawn
 	// showed the hidden body's pose at the spawn spot.
-	if (bHidden || (IGPlus_TI_AnimNum > 0 && T < IGPlus_TI_AnimTimeH[(IGPlus_TI_AnimHead - 1) & 63]))
+	if (bHidden || (IGPlus_TI_AnimNum > 0 && T < IGPlus_TI_AnimTimeH[(IGPlus_TI_AnimHead - 1) & 127]))
 		IGPlus_TI_AnimNum = 0;
-	// At most one note every 2 ms, so 64 of them cover the longest delay at any frame rate.
+	// At most one note every 2 ms, so 128 of them cover 256 ms at any frame rate.
 	if (bHidden == false
-		&& (IGPlus_TI_AnimNum == 0 || T - IGPlus_TI_AnimTimeH[(IGPlus_TI_AnimHead - 1) & 63] >= 0.002)) {
-		IGPlus_TI_AnimSeqH[IGPlus_TI_AnimHead & 63] = AnimSequence;
-		IGPlus_TI_AnimFrameH[IGPlus_TI_AnimHead & 63] = AnimFrame;
-		IGPlus_TI_AnimTimeH[IGPlus_TI_AnimHead & 63] = T;
-		IGPlus_TI_AnimTweenH[IGPlus_TI_AnimHead & 63] = TweenRate;
-		IGPlus_TI_AnimHead = (IGPlus_TI_AnimHead + 1) & 63;
-		if (IGPlus_TI_AnimNum < 64)
+		&& (IGPlus_TI_AnimNum == 0 || T - IGPlus_TI_AnimTimeH[(IGPlus_TI_AnimHead - 1) & 127] >= 0.002)) {
+		IGPlus_TI_AnimSeqH[IGPlus_TI_AnimHead & 127] = AnimSequence;
+		IGPlus_TI_AnimFrameH[IGPlus_TI_AnimHead & 127] = AnimFrame;
+		IGPlus_TI_AnimTimeH[IGPlus_TI_AnimHead & 127] = T;
+		IGPlus_TI_AnimTweenH[IGPlus_TI_AnimHead & 127] = TweenRate;
+		IGPlus_TI_AnimHead = (IGPlus_TI_AnimHead + 1) & 127;
+		if (IGPlus_TI_AnimNum < 128)
 			IGPlus_TI_AnimNum++;
 	}
 	IGPlus_TI_RawSeq = AnimSequence;
@@ -18537,20 +18537,20 @@ simulated function IGPlus_TI_AnimAfter(float Delay) {
 		T -= Delay;
 		A = -1;
 		for (i = IGPlus_TI_AnimNum - 1; i >= 0; i--) {
-			B = (IGPlus_TI_AnimHead - IGPlus_TI_AnimNum + i) & 63;
+			B = (IGPlus_TI_AnimHead - IGPlus_TI_AnimNum + i) & 127;
 			if (IGPlus_TI_AnimTimeH[B] <= T) {
 				A = B;
 				break;
 			}
 		}
 		if (A < 0)
-			A = (IGPlus_TI_AnimHead - IGPlus_TI_AnimNum) & 63;
+			A = (IGPlus_TI_AnimHead - IGPlus_TI_AnimNum) & 127;
 		IGPlus_TI_ShownSeq = IGPlus_TI_AnimSeqH[A];
 		IGPlus_TI_ShownFrame = IGPlus_TI_AnimFrameH[A];
 		IGPlus_TI_ShownTween = IGPlus_TI_AnimTweenH[A];
 		// Between two notes of one animation running on: the part of the way.
-		B = (A + 1) & 63;
-		if (A != ((IGPlus_TI_AnimHead - 1) & 63)
+		B = (A + 1) & 127;
+		if (A != ((IGPlus_TI_AnimHead - 1) & 127)
 			&& IGPlus_TI_AnimSeqH[B] == IGPlus_TI_ShownSeq
 			&& IGPlus_TI_AnimFrameH[B] > IGPlus_TI_ShownFrame
 			&& (IGPlus_TI_ShownFrame >= 0.0 || IGPlus_TI_AnimFrameH[B] <= 0.0)) {
@@ -18601,7 +18601,7 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 		// A move of theirs ran in a new tick: an update.
 		Full = IGPlus_TI_FullTick(IGPlus_NetTick, LP.IGPlus_TI_ServerTick - LP.IGPlus_TI_TickBase);
 		if (IGPlus_TI_Num > 0) {
-			Prev = IGPlus_TI_Tick[(IGPlus_TI_Head - 1) & 15];
+			Prev = IGPlus_TI_Tick[(IGPlus_TI_Head - 1) & 31];
 			Delta = Full - Prev;
 			// A stamp from far off (they were out of sight): start again.
 			if (Delta <= 0 || Delta > 60) {
@@ -18627,25 +18627,25 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 				// how far that leaves it from an even pace (IGPlus_TI_Pace).
 				MoveT = IGPlus_TI_MoveDelta(IGPlus_TI_LastMT, IGPlus_NetMoveT, float(Delta) * TickLen);
 				IGPlus_TI_Dev = (IGPlus_TI_Dev + MoveT - float(Delta) * TickLen) * (1.0 - IGPLUS_TI_PACE_RATE);
-				MoveT += IGPlus_TI_MT[(IGPlus_TI_Head - 1) & 15];
+				MoveT += IGPlus_TI_MT[(IGPlus_TI_Head - 1) & 31];
 				// Kept small, so half a millisecond stays exact in a float.
 				if (MoveT > 64.0) {
-					for (i = 0; i < 16; i++)
+					for (i = 0; i < 32; i++)
 						IGPlus_TI_MT[i] -= 64.0;
 					MoveT -= 64.0;
 					IGPlus_TI_Mu -= 64.0;
 				}
 			}
 			IGPlus_TI_LastMT = IGPlus_NetMoveT;
-			IGPlus_TI_MT[IGPlus_TI_Head & 15] = MoveT;
-			IGPlus_TI_Tick[IGPlus_TI_Head & 15] = Full;
-			IGPlus_TI_Loc[IGPlus_TI_Head & 15] = IGPlus_TI_LocJoin(IGPlus_NetLoc, IGPlus_NetLocFrac);
-			IGPlus_TI_Vel[IGPlus_TI_Head & 15] = Velocity;
-			IGPlus_TI_Duck[IGPlus_TI_Head & 15] = DuckFractionRepl;
-			IGPlus_TI_Base[IGPlus_TI_Head & 15] = Base;
-			IGPlus_TI_Air[IGPlus_TI_Head & 15] = (IGPlus_NetLocFrac >> 6) & 1;
-			IGPlus_TI_Head = (IGPlus_TI_Head + 1) & 15;
-			if (IGPlus_TI_Num < 16)
+			IGPlus_TI_MT[IGPlus_TI_Head & 31] = MoveT;
+			IGPlus_TI_Tick[IGPlus_TI_Head & 31] = Full;
+			IGPlus_TI_Loc[IGPlus_TI_Head & 31] = IGPlus_TI_LocJoin(IGPlus_NetLoc, IGPlus_NetLocFrac);
+			IGPlus_TI_Vel[IGPlus_TI_Head & 31] = Velocity;
+			IGPlus_TI_Duck[IGPlus_TI_Head & 31] = DuckFractionRepl;
+			IGPlus_TI_Base[IGPlus_TI_Head & 31] = Base;
+			IGPlus_TI_Air[IGPlus_TI_Head & 31] = (IGPlus_NetLocFrac >> 6) & 1;
+			IGPlus_TI_Head = (IGPlus_TI_Head + 1) & 31;
+			if (IGPlus_TI_Num < 32)
 				IGPlus_TI_Num++;
 			IGPlus_TI_StUpdates++;
 			// Drawn far enough back that the next update is in before it is needed.
@@ -18655,7 +18655,7 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 	}
 
 	IGPlus_TI_DrawnR = IGPlus_TI_Pace(LP.IGPlus_TI_Clock - IGPlus_TI_Delay, TickLen, DeltaTime);
-	Newest = float(IGPlus_TI_Tick[(IGPlus_TI_Head - 1) & 15]);
+	Newest = float(IGPlus_TI_Tick[(IGPlus_TI_Head - 1) & 31]);
 	IGPlus_TI_bDrawnPast = IGPlus_TI_Num > 0 && IGPlus_TI_DrawnR >= Newest;
 	// Adaptive Buffering holds this player still on the server and says so
 	// (their queue ran empty). They stand still here too, with no carrying on.
@@ -18669,19 +18669,19 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 	// be set back meanwhile, and the body is not to go back to the carry.)
 	if (IGPlus_TI_bDrawnPast && IGPlus_TI_bDrawnHeld == false && (IGPlus_TI_DrawnR - Newest >= IGPLUS_TI_MAX_CARRY
 			|| (IGPlus_TI_DrawnR - Newest) * TickLen >= IGPLUS_TI_CARRY_SEC
-			|| (IGPlus_TI_Over > 0.0 && IGPlus_TI_Tick[(IGPlus_TI_Head - 1) & 15] == IGPlus_TI_OverTick)))
+			|| (IGPlus_TI_Over > 0.0 && IGPlus_TI_Tick[(IGPlus_TI_Head - 1) & 31] == IGPlus_TI_OverTick)))
 	{
 		// At real time, and faster while it is behind the asked moment (the
 		// paced clock ran slow through the carry), as IGPlus_TI_Pace catches up.
 		if (IGPlus_TI_Over == 0.0) {
 			// The first frame of it: only the part of the frame past the end of the carry.
-			IGPlus_TI_OverTick = IGPlus_TI_Tick[(IGPlus_TI_Head - 1) & 15];
+			IGPlus_TI_OverTick = IGPlus_TI_Tick[(IGPlus_TI_Head - 1) & 31];
 			IGPlus_TI_Over = FClamp((IGPlus_TI_DrawnR - Newest) * TickLen - FMin(IGPLUS_TI_MAX_CARRY * TickLen, IGPLUS_TI_CARRY_SEC), 0.0001, DeltaTime);
 		} else {
 			IGPlus_TI_Over += DeltaTime;
 		}
 		IGPlus_TI_Over = FMin(IGPlus_TI_Over + IGPLUS_TI_MU_SLEW_FAR * DeltaTime,
-			FMax(IGPlus_TI_Over, IGPlus_TI_MuAsk - IGPlus_TI_MT[(IGPlus_TI_Head - 1) & 15] - FMin(IGPLUS_TI_MAX_CARRY * TickLen, IGPLUS_TI_CARRY_SEC)));
+			FMax(IGPlus_TI_Over, IGPlus_TI_MuAsk - IGPlus_TI_MT[(IGPlus_TI_Head - 1) & 31] - FMin(IGPLUS_TI_MAX_CARRY * TickLen, IGPLUS_TI_CARRY_SEC)));
 		IGPlus_TI_Over = FMin(IGPlus_TI_Over, IGPLUS_TI_RUN_ON_SEC);
 	}
 	else
@@ -18711,8 +18711,8 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 			// So it slides along a wall, follows a ramp and falls off a ledge.
 			if (OverWas == 0.0) {
 				IGPlus_TI_RunLoc = TISpot;
-				IGPlus_TI_RunVel = IGPlus_TI_Vel[(IGPlus_TI_Head - 1) & 15];
-				if (IGPlus_TI_Air[(IGPlus_TI_Head - 1) & 15] != 0)
+				IGPlus_TI_RunVel = IGPlus_TI_Vel[(IGPlus_TI_Head - 1) & 31];
+				if (IGPlus_TI_Air[(IGPlus_TI_Head - 1) & 31] != 0)
 					IGPlus_TI_RunVel.Z += IGPlus_TI_GravZ * FMin(IGPLUS_TI_MAX_CARRY * TickLen, IGPLUS_TI_CARRY_SEC);
 			}
 			bCollideWorld = false;
