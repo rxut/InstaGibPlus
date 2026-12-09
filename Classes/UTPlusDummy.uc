@@ -181,6 +181,10 @@ event Tick(float DeltaTime) {
 				Data[DataIndex] = new class'UTPlusSnapshot';
 			FillData(Data[DataIndex]);
 			Data[DataIndex].bNoMove = bNoMoveSnap;
+			// The velocity clients carry this player on with (bbPlayer.IGPlus_NetVel):
+			// the one shots are carried with, from the same tick.
+			if (bNoMoveSnap == false && bbPlayer(PP) != None)
+				bbPlayer(PP).IGPlus_NetVel = Data[DataIndex].Vel;
 			DataIndex = (DataIndex + 1) % arraycount(Data);
 		}
 	} else { // Handle non-PlayerPawn Actual

@@ -1134,6 +1134,13 @@ var float IGPlus_TI_MoveTS;          // server: the move time that stamp belongs
 // time a tick ran varies, so the spots of two ticks are an uneven time apart.
 // With this a client knows how far apart (IGPlus_TI_Pace).
 var byte IGPlus_NetMoveT;
+// Server: our velocity in that tick's snapshot (UTPlusDummy.Tick), so after
+// a push in that tick too. Sent with every pawn, in a value of its own: the
+// engine's Velocity of another player's pawn is the client's own guess, which
+// its walking physics brakes to 0 between updates, and a velocity that stays
+// the same is not sent again. Stored, it carried a player running at a steady
+// speed as standing on 1 update in 5 (rig, ramp).
+var vector IGPlus_NetVel;
 var int IGPlus_TI_ServerTick;        // server: the number of the current tick. Sent to our own client.
 // Client, on our own pawn: the server's tick clock as we see it.
 var int IGPlus_TI_SeenTick;          // the newest tick number that arrived
@@ -1481,7 +1488,8 @@ replication
 		IGPlus_NetTick,
 		IGPlus_NetLoc,
 		IGPlus_NetLocFrac,
-		IGPlus_NetMoveT;
+		IGPlus_NetMoveT,
+		IGPlus_NetVel;
 
 	unreliable if ( bDrawDebugData && RemoteRole == ROLE_AutonomousProxy )
 		clientForcedPosition,
@@ -18695,7 +18703,7 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 			IGPlus_TI_MT[IGPlus_TI_Head & 31] = MoveT;
 			IGPlus_TI_Tick[IGPlus_TI_Head & 31] = Full;
 			IGPlus_TI_Loc[IGPlus_TI_Head & 31] = IGPlus_TI_LocJoin(IGPlus_NetLoc, IGPlus_NetLocFrac);
-			IGPlus_TI_Vel[IGPlus_TI_Head & 31] = Velocity;
+			IGPlus_TI_Vel[IGPlus_TI_Head & 31] = IGPlus_NetVel;
 			IGPlus_TI_Duck[IGPlus_TI_Head & 31] = DuckFractionRepl;
 			IGPlus_TI_Base[IGPlus_TI_Head & 31] = Base;
 			IGPlus_TI_Air[IGPlus_TI_Head & 31] = (IGPlus_NetLocFrac >> 6) & 1;
