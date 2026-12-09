@@ -17879,8 +17879,8 @@ simulated function IGPlus_FlipFix_Apply(float Rate) {
 	local bool bWas;
 	local float S;
 
-	// A forced male model on a female player: its flip at the male speed.
-	S = IGPlus_ForcedFlipScale(Mesh);
+	// A female player's flip at the male speed.
+	S = IGPlus_FlipScale(Mesh);
 	if (S != 1.0 && AnimSequence == 'Flip' && AnimFrame >= 0.0)
 		AnimFrame = FMin(AnimFrame * S, IGPlus_FlipFix_FlipEnd(IGPlus_TransitionModel(Mesh)));
 	bWas = IGPlus_NF_bMerged;
@@ -18290,12 +18290,14 @@ static function float IGPlus_TransitionFlipPart(name M) {
 	return 1.0;
 }
 
-// A male model forced on a female player has the male flip's 20 frames over the
-// time of the female flip's 31, the time the server's animation has. Drawn this
-// many times faster it plays like a male player's: most of the way round at a
-// flat landing, not upside down. Its last frame stays until the game moves on.
-static function float IGPlus_ForcedFlipScale(Mesh M) {
-	if (M != none && (M.Name == 'IGPlus_MSoldierF' || M.Name == 'IGPlus_MCommandoF' || M.Name == 'IGPlus_BossF'))
+// A female player's flip takes the time of the female flip's 31 frames, the
+// time the server's animation has, where a male's takes that of 20. On her own
+// model, and on a male model forced on her, it is drawn this many times faster
+// and plays like a male player's: most of the way round at a flat landing, not
+// upside down. Its last frame stays until the game moves on.
+static function float IGPlus_FlipScale(Mesh M) {
+	if (M != none && (M.Name == 'IGPlus_MSoldierF' || M.Name == 'IGPlus_MCommandoF' || M.Name == 'IGPlus_BossF'
+		|| M.Name == 'FCommando' || M.Name == 'SGirl' || M.Name == 'IGPlus_FCommando' || M.Name == 'IGPlus_FSoldier'))
 		return 31.0 / 20.0;
 	return 1.0;
 }
@@ -18538,7 +18540,7 @@ simulated function IGPlus_FlipFix_Plain() {
 	S = AnimSequence;
 	F = AnimFrame;
 	if (S == 'Flip' && AnimRate > 0.0)
-		IGPlus_FlipFix_FlipRate = AnimRate * IGPlus_ForcedFlipScale(Mesh);
+		IGPlus_FlipFix_FlipRate = AnimRate * IGPlus_FlipScale(Mesh);
 	IGPlus_FlipFix_Apply(TweenRate);
 	if (AnimSequence != S || AnimFrame != F) {
 		IGPlus_TI_RawSeq = S;
@@ -18651,7 +18653,7 @@ simulated function IGPlus_TI_AnimAfter(float Delay) {
 	IGPlus_TI_RawFrame = AnimFrame;
 	IGPlus_TI_bAnimSwapped = true;
 	if (AnimSequence == 'Flip' && AnimRate > 0.0)
-		IGPlus_FlipFix_FlipRate = AnimRate * IGPlus_ForcedFlipScale(Mesh);
+		IGPlus_FlipFix_FlipRate = AnimRate * IGPlus_FlipScale(Mesh);
 
 	if (IGPlus_TI_AnimNum == 0) {
 		IGPlus_TI_ShownSeq = AnimSequence;
