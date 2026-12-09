@@ -1260,6 +1260,9 @@ var float IGPlus_FlipFix_Last, IGPlus_FlipFix_LastFirst;
 var float IGPlus_FlipFix_Time, IGPlus_FlipFix_Dt; // when this ran last, and the seconds since the time before
 var name IGPlus_FlipFix_BlendSeq;         // the blend the game is in
 var float IGPlus_FlipFix_BlendFirst;      // and the frame it started with
+var name IGPlus_FlipFix_FromSeq;          // what was drawn the frame before that blend started
+var float IGPlus_FlipFix_FromFrame, IGPlus_FlipFix_FromFirst;
+var bool IGPlus_FlipFix_bBlendUnseen;      // that blend started with the model out of sight
 // 1: the flip plays on. 2: a blend on its own clock, from the pose drawn last
 // into what the game plays. 3: that animation's phase eases over to the game's.
 var byte IGPlus_FlipFix_State;
@@ -17871,6 +17874,10 @@ function IGPlus_TI_LogStats(bool bWrite) {
 //     model that comes into view with an old turned-over pose, where no flip
 //     was seen, gets the pose its blend goes to at once, drawn as a played
 //     frame. The engine keeps it from there, and the game's air logic goes on.
+//     When the blend is less than half done and started from an upright pose
+//     (a side dodge's lean), that pose is drawn instead (IGPlus_FlipFix_DrawFrom).
+//   Any setting but Off: a model that comes into view in the middle of a blend
+//     that started out of sight gets the same (IGPlus_FlipFix_DrawFrom).
 //   FAF_Off: nothing is changed.
 // Never leave a pose of ours for a played one directly: that is a snap.
 // Everything else is drawn as it came: the flip itself and blends from an
@@ -18039,8 +18046,13 @@ simulated function IGPlus_FlipFix_Pose(float Rate) {
 	// A blend. It starts this frame when the animation is a new one, or the
 	// same one was played until now.
 	bStart = Seq != IGPlus_FlipFix_Seq || IGPlus_FlipFix_Last >= 0.0;
-	if (bStart)
+	if (bStart) {
 		IGPlus_FlipFix_bLogged = false;
+		IGPlus_FlipFix_FromSeq = IGPlus_FlipFix_Seq;
+		IGPlus_FlipFix_FromFrame = IGPlus_FlipFix_Last;
+		IGPlus_FlipFix_FromFirst = IGPlus_FlipFix_LastFirst;
+		IGPlus_FlipFix_bBlendUnseen = IGPlus_FlipFix_Seen() == false;
+	}
 	if (IGPlus_FlipFix_Flipped > 0.1 && IGPlus_FlipFix_Seen()) {
 		// Any blend, the 0.12 s landing one too, and a held body's (its
 		// blend frame stays and so does the lump).
@@ -18076,6 +18088,10 @@ simulated function IGPlus_FlipFix_Pose(float Rate) {
 			if (Mode != 0 && IGPlus_FlipFix_Flipped > IGPLUS_FLIPFIX_MIN_FLIPPED) {
 				IGPlus_FlipFix_Note(Seq, Left, "instant", bStart);
 				IGPlus_FlipFix_Flipped = 0.0;
+				// An upright pose the blend started from (a side dodge's lean): drawn
+				// as played, and the game's blend goes on from it the next frame.
+				if (IGPlus_FlipFix_DrawFrom(Seq, Frame, FlipEnd))
+					return;
 				IGPlus_FlipFix_Remember(Seq, Frame, IGPlus_FlipFix_BlendFirst);
 				IGPlus_FlipFix_Draw(Seq, 0.0);
 				return;
@@ -18085,6 +18101,15 @@ simulated function IGPlus_FlipFix_Pose(float Rate) {
 		// Less of the turned-over pose is left as the blend goes on.
 		if (bStart == false && IGPlus_FlipFix_Last < 0.0)
 			IGPlus_FlipFix_Flipped *= FClamp(Frame / IGPlus_FlipFix_Last, 0.0, 1.0);
+	}
+	// Into view in the middle of a blend that started out of sight: the engine
+	// still has the pose it drew last, from before that blend, maybe long ago and
+	// elsewhere. The pose the blend started from is drawn once, as played, and the
+	// game's blend goes on from it: what a player who saw it all along sees.
+	if (IGPlus_FlipFix_bBlendUnseen && bStart == false && IGPlus_FlipFix_Setting() != 0 && IGPlus_FlipFix_Seen()) {
+		IGPlus_FlipFix_bBlendUnseen = false;
+		if (IGPlus_FlipFix_DrawFrom(Seq, Frame, FlipEnd))
+			return;
 	}
 	First = IGPlus_FlipFix_BlendFirst;
 	if (bStart) {
@@ -18105,6 +18130,34 @@ simulated function IGPlus_FlipFix_Pose(float Rate) {
 	} else {
 		IGPlus_FlipFix_Draw(Seq, Frame);
 	}
+}
+
+// A model comes into view in the middle of the game's blend into Seq (at Frame).
+// While the blend is less than half done, the pose it started from is the nearer
+// one: drawn as played this frame, and the game's blend goes on from it the next.
+// That pose is the one drawn the frame before the blend began: a played frame, a
+// blend at least half way to its pose (drawn as that pose), or the end of a flip.
+// A flip cut short is left to the turned-over pose handling. False: nothing drawn.
+simulated function bool IGPlus_FlipFix_DrawFrom(name Seq, float Frame, float FlipEnd) {
+	local name S;
+	local float F;
+
+	S = IGPlus_FlipFix_FromSeq;
+	F = IGPlus_FlipFix_FromFrame;
+	if (S == '' || S == Seq || IGPlus_FlipFix_Dying(S))
+		return false;
+	if (Frame < 0.0 && IGPlus_FlipFix_BlendFirst < 0.0 && Frame / IGPlus_FlipFix_BlendFirst < 0.5)
+		return false;
+	if (S == 'Flip' && F < FlipEnd - 0.01)
+		return false;
+	if (F < 0.0) {
+		if (IGPlus_FlipFix_FromFirst >= 0.0 || F / IGPlus_FlipFix_FromFirst > 0.5)
+			return false;
+		F = 0.0;
+	}
+	IGPlus_FlipFix_Remember(S, F, 0.0);
+	IGPlus_FlipFix_Draw(S, F);
+	return true;
 }
 
 // What was drawn this frame, and the frame its blend started with.
@@ -18491,12 +18544,14 @@ simulated function IGPlus_FlipFix_Note(name Seq, float Left, string What, bool b
 
 // Is this pawn drawn on our screen this frame? A script cannot ask the engine,
 // so this is an estimate: inside the view cone, and a clear line from the
-// camera to the middle, the head or the feet. Our own pawn is drawn in behind
+// camera to the middle, the head or the feet, or to the same three at either
+// side of the model. Our own pawn is drawn in behind
 // view only. Where the estimate is wrong, a model keeps a stock blend it
 // should not have, or takes its next pose a moment early.
 simulated function bool IGPlus_FlipFix_Seen() {
 	local PlayerPawn LP;
-	local vector Cam, To, Up;
+	local vector Cam, To, Up, Side;
+	local float D;
 	local rotator View;
 
 	LP = GetLocalPlayer();
@@ -18522,10 +18577,18 @@ simulated function bool IGPlus_FlipFix_Seen() {
 		Cam.Z += LP.EyeHeight;
 	}
 	To = Location - Cam;
-	if (VSize(To) > 1.0 && (Normal(To) dot vector(View)) < Cos(LP.FOVAngle * 0.5 * Pi / 180.0))
+	// The engine draws a model once any part of its box shows, so the edges count:
+	// the view cone widened by the model's width, and its sides as well as its middle.
+	D = VSize(To);
+	if (D > 1.0 && (Normal(To) dot vector(View)) < Cos(LP.FOVAngle * 0.5 * Pi / 180.0 + Atan(2.0 * CollisionRadius / D)))
 		return false;
 	Up = vect(0,0,0.8) * CollisionHeight;
-	return FastTrace(Location, Cam) || FastTrace(Location + Up, Cam) || FastTrace(Location - Up, Cam);
+	if (FastTrace(Location, Cam) || FastTrace(Location + Up, Cam) || FastTrace(Location - Up, Cam))
+		return true;
+	Side = Normal(To cross vect(0,0,1)) * (2.0 * CollisionRadius);
+	return FastTrace(Location + Side, Cam) || FastTrace(Location - Side, Cam)
+		|| FastTrace(Location + Side + Up, Cam) || FastTrace(Location - Side + Up, Cam)
+		|| FastTrace(Location + Side - Up, Cam) || FastTrace(Location - Side - Up, Cam);
 }
 
 // The pawn has the engine's own animation here (no Tick Interpolation, a
