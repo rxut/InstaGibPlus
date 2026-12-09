@@ -1955,7 +1955,7 @@ Adaptive Buffering replaces jitter bounding. [JitterBoundingMode](#jitterboundin
 ## AdaptiveBufferingMax
 
 **Type: int**  
-**Default: 100**  
+**Default: 40**  
 **Unit: ms**  
 
 The most delay [bEnableAdaptiveBuffering](#benableadaptivebuffering) gives one player. Movement that arrives later than this runs at once, as with the setting off.

@@ -275,7 +275,7 @@ defaultproperties
 	bEnableWarpFix=False
 	bEnableAdaptiveBuffering=False
 	bEnableTickInterpolation=False
-	AdaptiveBufferingMax=100
+	AdaptiveBufferingMax=40
 	bEnableCarcassCollision=True
 	HitFeedbackMode=HFM_Always
 	ShowDamageNumberMode=DMG_Disabled
