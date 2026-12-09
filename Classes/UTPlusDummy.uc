@@ -591,7 +591,7 @@ function CompSwap(UTPlusSnapshot SnapA, UTPlusSnapshot SnapB, float Alpha, float
 		CompGap = TargetTimeStamp - SnapA.ServerTimeStamp;
 		CompCarry = XpolTime;
 		if (bCompTick)
-			TargetLoc = class'bbPlayer'.static.IGPlus_TI_CarrySpot(self, LocA, SnapA.Vel, XpolTime, SnapA.bAir, SnapA.GravZ, Actual.default.CollisionHeight);
+			TargetLoc = class'bbPlayer'.static.IGPlus_TI_CarrySpot(self, LocA, SnapA.Vel, XpolTime, SnapA.bAir, SnapA.GravZ, Actual.default.CollisionHeight, Actual.default.CollisionRadius);
 		else
 			TargetLoc = LocA + SnapA.Vel * XpolTime;
 		TargetVel = SnapA.Vel;

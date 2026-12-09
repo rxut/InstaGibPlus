@@ -4705,9 +4705,14 @@ static function vector IGPlus_TI_CarryMove(vector Vel, float T, bool bAir, float
 // The spot a player is carried on to from From. In the air they land where
 // their feet meet the floor: carried on through it, a player who landed
 // while their moves were late was drawn up to 44 units under it (rig).
+// On the ground they follow the floor, up or down a ramp and onto the flat
+// at its top or foot: carried on level, a runner on a ramp went into it or
+// above it and the next update put them back on it, up to 6 units in one
+// frame (rig, 25 degree ramp, lost packets).
 // Tracer does the trace, against the level only. Client and server both use this.
-static function vector IGPlus_TI_CarrySpot(Actor Tracer, vector From, vector Vel, float T, bool bAir, float GravityZ, float Height) {
-	local vector To, Feet, A, B, HL, HN;
+static function vector IGPlus_TI_CarrySpot(Actor Tracer, vector From, vector Vel, float T, bool bAir, float GravityZ, float Height, optional float Radius) {
+	local vector To, Feet, A, B, HL, HN, Ext;
+	local float Gap, Hi, Lo, Flat;
 	local int i;
 
 	To = From + IGPlus_TI_CarryMove(Vel, T, bAir, GravityZ);
@@ -4723,6 +4728,31 @@ static function vector IGPlus_TI_CarrySpot(Actor Tracer, vector From, vector Vel
 				break;
 			}
 			A = B;
+		}
+	} else if (bAir == false && T > 0.0 && Tracer != None && Radius > 0.0) {
+		// The floor under them at the start, with their own cylinder. Only
+		// a player standing on the level itself there (not swimming, not on
+		// a lift: the trace meets movers too) is moved along it.
+		Ext = vect(1,1,0) * Radius + vect(0,0,1) * Height;
+		if (Tracer.Trace(HL, HN, From - vect(0,0,30), From + vect(0,0,4), false, Ext) == Tracer.Level
+				&& HN.Z >= 0.7 && Abs(From.Z - HL.Z) < 4.0) {
+			Gap = From.Z - HL.Z;
+			// Along that floor. Where the floor under the end spot is flatter
+			// (the top or foot of a ramp, found from 4 over the higher of that
+			// and level to 4 under the lower), onto it: past the top they come
+			// onto the flat, not up into the air, at the foot onto the floor,
+			// not into it. On the ramp itself the plane is kept: there that
+			// trace came out up to 3 units under the ramp (rig, Deck16).
+			To.Z = From.Z - ((To.X - From.X) * HN.X + (To.Y - From.Y) * HN.Y) / HN.Z;
+			Flat = HN.Z;
+			Hi = FMax(To.Z, From.Z) + 4.0;
+			Lo = FMin(To.Z, From.Z) - 4.0;
+			A = To;
+			A.Z = Hi;
+			B = To;
+			B.Z = Lo;
+			if (Tracer.Trace(HL, HN, B, A, false, Ext) == Tracer.Level && HN.Z > Flat + 0.02 && HL.Z < Hi - 0.01)
+				To.Z = HL.Z + Gap;
 		}
 	}
 	return To;
@@ -17481,7 +17511,7 @@ simulated function vector IGPlus_TI_Sample(float R, float TickLen, optional bool
 		IGPlus_TI_GravZ = Level.ZoneGravity.Z;
 	if (R >= float(IGPlus_TI_Tick[B]))
 		return IGPlus_TI_CarrySpot(self, IGPlus_TI_Loc[B], IGPlus_TI_Vel[B], IGPlus_TI_CarryTicks(R - float(IGPlus_TI_Tick[B]), bHeld) * TickLen,
-			IGPlus_TI_Air[B] != 0, IGPlus_TI_GravZ, default.CollisionHeight);
+			IGPlus_TI_Air[B] != 0, IGPlus_TI_GravZ, default.CollisionHeight, default.CollisionRadius);
 	for (i = IGPlus_TI_Num - 1; i > 0; i--) {
 		B = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 31;
 		A = (B - 1) & 31;
