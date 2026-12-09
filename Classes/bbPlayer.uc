@@ -4806,8 +4806,8 @@ static function float IGPlus_TI_EaseShare(float R, float E0) {
 }
 // How far the spot carried on from update A is from the one between A and B,
 // Past ticks after A (B came Ticks after A). Client and server both use this.
-static function vector IGPlus_TI_EaseGap(Actor Tracer, vector LocA, vector VelA, bool bAirA, float GravZ, float Height, vector LocB, float Past, int Ticks, float TickLen) {
-	return IGPlus_TI_CarrySpot(Tracer, LocA, VelA, IGPlus_TI_CarryTicks(Past, false) * TickLen, bAirA, GravZ, Height)
+static function vector IGPlus_TI_EaseGap(Actor Tracer, vector LocA, vector VelA, bool bAirA, float GravZ, float Height, vector LocB, float Past, int Ticks, float TickLen, optional float Radius) {
+	return IGPlus_TI_CarrySpot(Tracer, LocA, VelA, IGPlus_TI_CarryTicks(Past, false) * TickLen, bAirA, GravZ, Height, Radius)
 		- (LocA + (LocB - LocA) * FClamp(Past / float(Ticks), 0.0, 1.0));
 }
 // Two updates this many ticks apart are a stall. Client and server both use this.
@@ -18727,7 +18727,7 @@ simulated function IGPlus_TI_EaseBegin(int Full, int Delta, float TickLen) {
 		IGPlus_TI_GravZ = Level.ZoneGravity.Z;
 	E0 = float(Full) - IGPlus_TI_EaseLead(IGPlus_TI_EaseCode);
 	IGPlus_TI_EaseOff = IGPlus_TI_EaseGap(self, IGPlus_TI_EaseLoc, IGPlus_TI_EaseVel, IGPlus_TI_EaseAir != 0, IGPlus_TI_GravZ,
-		default.CollisionHeight, LocB, E0 - float(IGPlus_TI_EaseTa), Delta, TickLen);
+		default.CollisionHeight, LocB, E0 - float(IGPlus_TI_EaseTa), Delta, TickLen, default.CollisionRadius);
 }
 
 // Is the ease still the one the server finds for the drawn moment? It ends
@@ -18899,7 +18899,7 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 			if (IGPlus_TI_DrawnR < float(IGPlus_TI_EaseTb) - IGPlus_TI_EaseLead(IGPlus_TI_EaseCode))
 				TISpot = IGPlus_TI_CarrySpot(self, IGPlus_TI_EaseLoc, IGPlus_TI_EaseVel,
 					IGPlus_TI_CarryTicks(IGPlus_TI_DrawnR - float(IGPlus_TI_EaseTa), false) * TickLen,
-					IGPlus_TI_EaseAir != 0, IGPlus_TI_GravZ, default.CollisionHeight);
+					IGPlus_TI_EaseAir != 0, IGPlus_TI_GravZ, default.CollisionHeight, default.CollisionRadius);
 			else
 				TISpot += IGPlus_TI_EaseShare(IGPlus_TI_DrawnR, float(IGPlus_TI_EaseTb) - IGPlus_TI_EaseLead(IGPlus_TI_EaseCode)) * IGPlus_TI_EaseOff;
 		}

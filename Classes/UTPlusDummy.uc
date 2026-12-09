@@ -436,7 +436,7 @@ function EaseFind(float R, float TickLen, int Base, float Lead) {
 				return;
 			CompEaseOff = Share * class'bbPlayer'.static.IGPlus_TI_EaseGap(self, class'bbPlayer'.static.IGPlus_TI_WireLoc(Snap.Loc), Snap.Vel,
 				Snap.bAir, Snap.GravZ, Actual.default.CollisionHeight, class'bbPlayer'.static.IGPlus_TI_WireLoc(Newer.Loc),
-				FMin(R, E0) - float(Snap.Tick - Base), Newer.Tick - Snap.Tick, TickLen);
+				FMin(R, E0) - float(Snap.Tick - Base), Newer.Tick - Snap.Tick, TickLen, Actual.default.CollisionRadius);
 			bCompEase = true;
 			return;
 		}
