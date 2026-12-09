@@ -17586,7 +17586,6 @@ simulated function vector IGPlus_TI_SamplePaced(float TickLen) {
 // with the same tick length for the carry (IGPlus_TI_CarryLen).
 simulated function vector IGPlus_TI_Sample(float R, float TickLen, optional bool bHeld) {
 	local int i, A, B;
-	local bbPlayer LP;
 
 	if (IGPlus_TI_Num == 0)
 		return IGPlus_LocationOffsetFix_OldLocation;
@@ -17594,9 +17593,7 @@ simulated function vector IGPlus_TI_Sample(float R, float TickLen, optional bool
 	if (IGPlus_TI_GravZ == 0.0)
 		IGPlus_TI_GravZ = Level.ZoneGravity.Z;
 	if (R >= float(IGPlus_TI_Tick[B])) {
-		LP = bbPlayer(GetLocalPlayer());
-		if (LP != None && LP.IGPlus_TI_CarryLen > 0.0)
-			TickLen = LP.IGPlus_TI_CarryLen;
+		TickLen = IGPlus_TI_CarryTickLen(TickLen);
 		return IGPlus_TI_CarrySpot(self, IGPlus_TI_Loc[B], IGPlus_TI_Vel[B], IGPlus_TI_CarryTicks(R - float(IGPlus_TI_Tick[B]), bHeld) * TickLen,
 			IGPlus_TI_Air[B] != 0, IGPlus_TI_GravZ, default.CollisionHeight, default.CollisionRadius);
 	}
@@ -18811,7 +18808,17 @@ simulated function IGPlus_TI_EaseBegin(int Full, int Delta, float TickLen) {
 		IGPlus_TI_GravZ = Level.ZoneGravity.Z;
 	E0 = float(Full) - IGPlus_TI_EaseLead(IGPlus_TI_EaseCode);
 	IGPlus_TI_EaseOff = IGPlus_TI_EaseGap(self, IGPlus_TI_EaseLoc, IGPlus_TI_EaseVel, IGPlus_TI_EaseAir != 0, IGPlus_TI_GravZ,
-		default.CollisionHeight, LocB, E0 - float(IGPlus_TI_EaseTa), Delta, TickLen, default.CollisionRadius);
+		default.CollisionHeight, LocB, E0 - float(IGPlus_TI_EaseTa), Delta, IGPlus_TI_CarryTickLen(TickLen), default.CollisionRadius);
+}
+
+// The tick length a carry runs with: the server's, sent to our own client.
+simulated function float IGPlus_TI_CarryTickLen(float TickLen) {
+	local bbPlayer LP;
+
+	LP = bbPlayer(GetLocalPlayer());
+	if (LP != None && LP.IGPlus_TI_CarryLen > 0.0)
+		return LP.IGPlus_TI_CarryLen;
+	return TickLen;
 }
 
 // Is the ease still the one the server finds for the drawn moment? It ends
@@ -18982,7 +18989,7 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 		if (IGPlus_TI_EaseCode != 0) {
 			if (IGPlus_TI_DrawnR < float(IGPlus_TI_EaseTb) - IGPlus_TI_EaseLead(IGPlus_TI_EaseCode))
 				TISpot = IGPlus_TI_CarrySpot(self, IGPlus_TI_EaseLoc, IGPlus_TI_EaseVel,
-					IGPlus_TI_CarryTicks(IGPlus_TI_DrawnR - float(IGPlus_TI_EaseTa), false) * TickLen,
+					IGPlus_TI_CarryTicks(IGPlus_TI_DrawnR - float(IGPlus_TI_EaseTa), false) * IGPlus_TI_CarryTickLen(TickLen),
 					IGPlus_TI_EaseAir != 0, IGPlus_TI_GravZ, default.CollisionHeight, default.CollisionRadius);
 			else
 				TISpot += IGPlus_TI_EaseShare(IGPlus_TI_DrawnR, float(IGPlus_TI_EaseTb) - IGPlus_TI_EaseLead(IGPlus_TI_EaseCode)) * IGPlus_TI_EaseOff;

@@ -341,6 +341,8 @@ function CompStartTick(float R, float TickLen, optional bool bPast, optional boo
 	if (Actual == none || Actual.bDeleteMe || Actual.Health <= 0)
 		return;
 
+	if (CarryLen <= 0.0)
+		CarryLen = TickLen;
 	NoteLift(R + DelayTicks, TickLen, DelayTicks, LeadTicks, Base);
 
 	TickA = Base + class'bbPlayer'.static.IGPlus_TI_SpanFirst(int(R), Span, bPast);
@@ -359,7 +361,7 @@ function CompStartTick(float R, float TickLen, optional bool bPast, optional boo
 	// The shooter's screen was easing a stall out (bbPlayer.IGPlus_TI_EaseShare).
 	bCompEase = false;
 	if (class'bbPlayer'.static.IGPlus_TI_SpanEase(Span, bPast))
-		EaseFind(R, TickLen, Base, class'bbPlayer'.static.IGPlus_TI_EaseLead(Span));
+		EaseFind(R, CarryLen, Base, class'bbPlayer'.static.IGPlus_TI_EaseLead(Span));
 
 	Idx = DataIndex;
 	for (Scans = 0; Scans < arraycount(Data); Scans++) {
@@ -404,8 +406,6 @@ function CompStartTick(float R, float TickLen, optional bool bPast, optional boo
 		// queued move ran (bbPlayer.IGPlus_ABPlayout), and that tick's snapshot
 		// is the move's, with bHeld set and no hold snapshot after it. The
 		// clients stop the player there, so the rewind does not carry them on.
-		if (CarryLen <= 0.0)
-			CarryLen = TickLen;
 		CompSwap(A, None, -1.0, A.ServerTimeStamp
 			+ class'bbPlayer'.static.IGPlus_TI_CarryTicks(R - float(A.Tick - Base), bHeld && (bHoldAfter || A.bHeld)) * CarryLen);
 	}
@@ -420,7 +420,7 @@ function CompStartTick(float R, float TickLen, optional bool bPast, optional boo
 // ease starts from the whole gap to the carried spot, after it the gap at
 // that position by its share. The client finds the same stall in its updates
 // (bbPlayer.IGPlus_TI_EaseKeep).
-function EaseFind(float R, float TickLen, int Base, float Lead) {
+function EaseFind(float R, float CarryLen, int Base, float Lead) {
 	local int Idx, Scans;
 	local UTPlusSnapshot Snap, Newer;
 	local float E0, Share;
@@ -440,7 +440,7 @@ function EaseFind(float R, float TickLen, int Base, float Lead) {
 				return;
 			CompEaseOff = Share * class'bbPlayer'.static.IGPlus_TI_EaseGap(self, class'bbPlayer'.static.IGPlus_TI_WireLoc(Snap.Loc), Snap.Vel,
 				Snap.bAir, Snap.GravZ, Actual.default.CollisionHeight, class'bbPlayer'.static.IGPlus_TI_WireLoc(Newer.Loc),
-				FMin(R, E0) - float(Snap.Tick - Base), Newer.Tick - Snap.Tick, TickLen, Actual.default.CollisionRadius);
+				FMin(R, E0) - float(Snap.Tick - Base), Newer.Tick - Snap.Tick, CarryLen, Actual.default.CollisionRadius);
 			bCompEase = true;
 			return;
 		}
