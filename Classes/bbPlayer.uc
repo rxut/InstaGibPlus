@@ -18137,6 +18137,8 @@ simulated function IGPlus_FlipFix_Pose(float Rate) {
 // one: drawn as played this frame, and the game's blend goes on from it the next.
 // That pose is the one drawn the frame before the blend began: a played frame, a
 // blend at least half way to its pose (drawn as that pose), or the end of a flip.
+// A dodge's lean is a 0.1 s blend (PlayDodge), so any part of it counts: with
+// Tick Interpolation it is often cut short, and a client demo can hold its end only.
 // A flip cut short is left to the turned-over pose handling. False: nothing drawn.
 simulated function bool IGPlus_FlipFix_DrawFrom(name Seq, float Frame, float FlipEnd) {
 	local name S;
@@ -18151,7 +18153,8 @@ simulated function bool IGPlus_FlipFix_DrawFrom(name Seq, float Frame, float Fli
 	if (S == 'Flip' && F < FlipEnd - 0.01)
 		return false;
 	if (F < 0.0) {
-		if (IGPlus_FlipFix_FromFirst >= 0.0 || F / IGPlus_FlipFix_FromFirst > 0.5)
+		if ((IGPlus_FlipFix_FromFirst >= 0.0 || F / IGPlus_FlipFix_FromFirst > 0.5)
+			&& S != 'DodgeL' && S != 'DodgeR' && S != 'DodgeB' && S != 'DodgeF')
 			return false;
 		F = 0.0;
 	}
