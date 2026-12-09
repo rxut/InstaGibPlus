@@ -665,6 +665,29 @@ function TestTickInterp() {
 		&& Abs(class'bbPlayer'.static.IGPlus_TI_Unpack(P, 70003) - 70000.5) < 0.005
 		&& Abs(class'bbPlayer'.static.IGPlus_TI_UnpackDelay(P) - 2.5) < 0.01 && (P & (1 << 24)) != 0,
 		"TickInterp_the_report_carries_the_two_updates_next_to_its_other_parts");
+	// A stall eased out: the share of the carried spot falls from 1 to 0 over
+	// IGPLUS_TI_EASE_TICKS ticks, by the tick position alone.
+	LogTestResult(class'bbPlayer'.static.IGPlus_TI_EaseShare(98.0, 100.0) == 1.0
+		&& class'bbPlayer'.static.IGPlus_TI_EaseShare(100.0, 100.0) == 1.0
+		&& Abs(class'bbPlayer'.static.IGPlus_TI_EaseShare(103.5, 100.0) - 0.25) < 0.001
+		&& class'bbPlayer'.static.IGPlus_TI_EaseShare(102.0, 100.0) > class'bbPlayer'.static.IGPlus_TI_EaseShare(104.0, 100.0)
+		&& class'bbPlayer'.static.IGPlus_TI_EaseShare(107.0, 100.0) == 0.0,
+		"TickInterp_the_ease_share_falls_from_one_to_none_by_tick_position");
+	// What fades is the gap between the carried spot and the updates' at the start of the ease.
+	LogTestResult(VSize(class'bbPlayer'.static.IGPlus_TI_EaseGap(None, vect(0,0,0), vect(100,0,0), false, 0.0, 39.0, vect(0,50,0), 5.0, 10, 0.01) - vect(5,-25,0)) < 0.001,
+		"TickInterp_the_ease_fades_the_gap_between_the_carried_spot_and_the_updates");
+	// Its mark rides in a Span bit a report only needs past the newest update,
+	// and its lead (half ticks) in the delay's bits: it is the delay it began with.
+	P = class'bbPlayer'.static.IGPlus_TI_Pack(70000.5, false, false, 9.0, 5 | 16 | (7 << 8));
+	LogTestResult(class'bbPlayer'.static.IGPlus_TI_SpanEase(class'bbPlayer'.static.IGPlus_TI_UnpackSpan(P), false)
+		&& class'bbPlayer'.static.IGPlus_TI_EaseLead(class'bbPlayer'.static.IGPlus_TI_UnpackSpan(P)) == 3.5
+		&& class'bbPlayer'.static.IGPlus_TI_UnpackDelay(P) == 3.5
+		&& class'bbPlayer'.static.IGPlus_TI_SpanFirst(1915, class'bbPlayer'.static.IGPlus_TI_UnpackSpan(P), false) == 1914
+		&& class'bbPlayer'.static.IGPlus_TI_SpanEase(16 | 5, true) == false
+		&& class'bbPlayer'.static.IGPlus_TI_UnpackSpan(class'bbPlayer'.static.IGPlus_TI_Pack(500.75, true, false, 4.0, 16 | 5)) == (16 | 5)
+		&& Abs(class'bbPlayer'.static.IGPlus_TI_UnpackDelay(class'bbPlayer'.static.IGPlus_TI_Pack(500.75, true, false, 4.0, 16 | 5)) - 4.0) < 0.01
+		&& class'bbPlayer'.static.IGPlus_TI_EaseIsGap(3) == false && class'bbPlayer'.static.IGPlus_TI_EaseIsGap(4),
+		"TickInterp_the_ease_mark_and_lead_ride_in_the_report_and_not_past_the_newest_update");
 	// 11 bits of the tick number: a report from just before the count wraps is still read right.
 	P = class'bbPlayer'.static.IGPlus_TI_Pack(2046.25);
 	LogTestResult(Abs(class'bbPlayer'.static.IGPlus_TI_Unpack(P, 2050) - 2046.25) < 0.005

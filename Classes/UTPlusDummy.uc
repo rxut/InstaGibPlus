@@ -13,6 +13,10 @@ var bool bLastHeld;
 // (48 reached back 380 ms at 126 ticks a second, and a rewind past the oldest
 // snapshot took the oldest one.)
 var UTPlusSnapshot Data[128];
+// Tick Interpolation, a stall eased out on the shooter's screen: what is
+// left of the carried spot's gap for this rewind (EaseFind).
+var bool bCompEase;
+var vector CompEaseOff;
 var int DataIndex;
 
 var bool bCompActive;
@@ -350,6 +354,10 @@ function CompStartTick(float R, float TickLen, optional bool bPast, optional boo
 		TickA = Base + int(R);
 	}
 	TickB = Base + int(R) + 1 + ((Span >> 2) & 3);
+	// The shooter's screen was easing a stall out (bbPlayer.IGPlus_TI_EaseShare).
+	bCompEase = false;
+	if (class'bbPlayer'.static.IGPlus_TI_SpanEase(Span, bPast))
+		EaseFind(R, TickLen, Base, class'bbPlayer'.static.IGPlus_TI_EaseLead(Span));
 
 	Idx = DataIndex;
 	for (Scans = 0; Scans < arraycount(Data); Scans++) {
@@ -398,6 +406,45 @@ function CompStartTick(float R, float TickLen, optional bool bPast, optional boo
 			+ class'bbPlayer'.static.IGPlus_TI_CarryTicks(R - float(A.Tick - Base), bHeld && (bHoldAfter || A.bHeld)) * TickLen);
 	}
 	bCompTick = false;
+	bCompEase = false;
+}
+
+// The newest stall at or before tick position R: two snapshots in a row at
+// least IGPLUS_TI_EASE_GAP ticks apart, the older one at or before R. If R is
+// still inside the ease that follows it, what the shooter's screen added to
+// the spot the snapshots give goes to CompSwap: up to the tick position the
+// ease starts from the whole gap to the carried spot, after it the gap at
+// that position by its share. The client finds the same stall in its updates
+// (bbPlayer.IGPlus_TI_EaseKeep).
+function EaseFind(float R, float TickLen, int Base, float Lead) {
+	local int Idx, Scans;
+	local UTPlusSnapshot Snap, Newer;
+	local float E0, Share;
+
+	Idx = DataIndex;
+	for (Scans = 0; Scans < arraycount(Data); Scans++) {
+		Idx = (Idx - 1 + arraycount(Data)) % arraycount(Data);
+		Snap = Data[Idx];
+		if (Snap == None || Snap.ServerTimeStamp <= 0 || Snap.bNoMove)
+			continue;
+		if (Newer != None && class'bbPlayer'.static.IGPlus_TI_EaseIsGap(Newer.Tick - Snap.Tick) && float(Snap.Tick - Base) <= R) {
+			if (Snap.bHeld || Snap.bBasedOnMover || Snap.bSnapCollideActors == false)
+				return;
+			E0 = float(Newer.Tick - Base) - Lead;
+			Share = class'bbPlayer'.static.IGPlus_TI_EaseShare(R, E0);
+			if (Share <= 0.0)
+				return;
+			CompEaseOff = Share * class'bbPlayer'.static.IGPlus_TI_EaseGap(self, class'bbPlayer'.static.IGPlus_TI_WireLoc(Snap.Loc), Snap.Vel,
+				Snap.bAir, Snap.GravZ, Actual.default.CollisionHeight, class'bbPlayer'.static.IGPlus_TI_WireLoc(Newer.Loc),
+				FMin(R, E0) - float(Snap.Tick - Base), Newer.Tick - Snap.Tick, TickLen);
+			bCompEase = true;
+			return;
+		}
+		// Older than any ease could reach.
+		if (float(Snap.Tick - Base) < R - 64.0)
+			return;
+		Newer = Snap;
+	}
 }
 
 // Did a move of theirs run in a tick from Lo to Hi?
@@ -603,6 +650,8 @@ function CompSwap(UTPlusSnapshot SnapA, UTPlusSnapshot SnapB, float Alpha, float
 		// Interpolation between SnapA and SnapB
 		TargetLoc = LerpVector(Alpha, LocA, LocB);
 		TargetVel = LerpVector(Alpha, SnapA.Vel, SnapB.Vel);
+		if (bCompTick && bCompEase)
+			TargetLoc += CompEaseOff;
 	} else {
 		// Direct snap to SnapA
 		TargetLoc = LocA;
