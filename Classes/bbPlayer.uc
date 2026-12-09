@@ -869,8 +869,8 @@ const IGPLUS_AB_LEAVE_TICKS = 1.5;
 const IGPLUS_AB_ENTER_TICKS_TI = 4.0;
 const IGPLUS_AB_LEAVE_TICKS_TI = 3.5;
 const IGPLUS_AB_LEAVE_DELAY_TICKS = 1.0; // the queue is left with no more delay than this
-const IGPLUS_AB_PEAK_TIME = 4.0;    // seconds until a late packet is mostly forgotten
-const IGPLUS_AB_DRAIN = 0.05;       // the clock runs at most this much fast
+const IGPLUS_AB_PEAK_TIME = 1.0;    // seconds until a late packet is mostly forgotten
+const IGPLUS_AB_DRAIN = 0.15;       // the clock runs at most this much fast
 const IGPLUS_AB_GRACE = 1.5;        // the next move is late after this many move intervals
 const IGPLUS_AB_MAXQUEUE = 128;     // moves kept for one player
 const IGPLUS_AB_WARMUP = 5.0;        // seconds a new arrival measure runs before it counts
@@ -879,7 +879,7 @@ var bool IGPlus_bABPlayoutRan;      // our playout ran with the tick's first con
 var bool IGPlus_ABKept;             // IGPlus_ABIntercept kept the move it was just shown
 var bool IGPlus_ABSeen;             // a state's xxServerMove already showed this move to IGPlus_ABIntercept
 var bool IGPlus_ABQueued;           // our moves wait in the queue
-var bool IGPlus_ABHeld;             // no move will run for a while: the other clients hold us still (IGPlus_ABHold)
+var bool IGPlus_ABHeld;             // never set: the other clients no longer hold a stalled player still
 var IGPlus_ServerMove IGPlus_ABHead; // the queue, oldest first
 var int IGPlus_ABCount;
 var float IGPlus_ABDelay;           // how far the playout clock is behind the client's clock
@@ -923,7 +923,6 @@ var int IGPlus_ABStatGap100;
 var int IGPlus_ABStatLongMoves;
 var int IGPlus_ABStatQueuedMoves;
 var int IGPlus_ABStatEnters;
-var int IGPlus_ABStatStalls;
 var float IGPlus_ABStatQueuedTime;
 var float IGPlus_ABStatDelayMax;
 var float IGPlus_ABStatOverCap;
@@ -8029,20 +8028,10 @@ function IGPlus_ABLogSummary() {
 		@"tickMs="$IGPlus_ABFmt(1000.0 * IGPlus_ABTickLen / Level.TimeDilation)
 		@"queuedMoves="$IGPlus_ABStatQueuedMoves
 		@"queuedSec="$IGPlus_ABFmt(IGPlus_ABStatQueuedTime / Level.TimeDilation)
-		@"queueEntries="$IGPlus_ABStatEnters@"stalls="$IGPlus_ABStatStalls
+		@"queueEntries="$IGPlus_ABStatEnters
 		@"delayMsMax="$int(IGPlus_ABStatDelayMax)
 		@"overCapMs="$int(1000.0 * IGPlus_ABStatOverCap / Level.TimeDilation)
 		@"ping="$PlayerReplicationInfo.Ping);
-}
-
-// Server: this player stands still from here on. The other clients stop
-// moving them along (bHold in IGPlus_WarpFixData, sent with this tick's
-// position) until a move runs again (IGPlus_ABRunHead).
-function IGPlus_ABHold() {
-	if (IGPlus_ABHeld)
-		return;
-	IGPlus_ABHeld = true;
-	IGPlus_ABStatStalls++;
 }
 
 // Server: a move just arrived (called first thing by xxServerMove in every
@@ -8136,10 +8125,6 @@ function IGPlus_ABIntercept(
 		IGPlus_ABQueued = true;
 		IGPlus_ABHeld = false;
 		IGPlus_ABDelay = FMin(Late, IGPlus_ABMaxDelay());
-		// (Overtaken: the clock starts that far behind the moves that ran
-		// already, so nothing runs for about the delay. Held from now.)
-		if (TimeStamp <= CurrentTimeStamp)
-			IGPlus_ABHold();
 		IGPlus_ABClockTime = Level.TimeSeconds;
 		IGPlus_ABLastRun = ServerTimeStamp;
 		IGPlus_ABOverNow = 0.0;
@@ -8151,10 +8136,7 @@ function IGPlus_ABIntercept(
 	} else if (TimeStamp <= CurrentTimeStamp && Late > IGPlus_ABDelay) {
 		// Too late even for the queue: newer moves ran over its time. The
 		// delay grows to this lateness, so the next move this late is in
-		// time. The player stands still for the difference, as in a stall,
-		// and is held from now when that is longer than moves are apart.
-		if (FMin(Late, IGPlus_ABMaxDelay()) - IGPlus_ABDelay > IGPLUS_AB_GRACE * IGPlus_ABMoveLen)
-			IGPlus_ABHold();
+		// time. The player stands still for the difference, as in a stall.
 		IGPlus_ABDelay = FMin(Late, IGPlus_ABMaxDelay());
 	}
 	// Already run or passed (out of order, twice): rejected as before.
@@ -8303,7 +8285,6 @@ function IGPlus_ABDropQueue() {
 // (CheckClientError): advance the playout clock and run the moves it reached.
 function IGPlus_ABPlayout() {
 	local float dt, MaxDelay, Target, Clock, Limit;
-	local bool bStopped;
 
 	if (IGPlus_ABQueued == false)
 		return;
@@ -8329,7 +8310,7 @@ function IGPlus_ABPlayout() {
 	if (IGPlus_ABPeak > IGPlus_ABSlack(false, IGPlus_ABTickLen))
 		Target = FMin(IGPlus_ABPeak, MaxDelay);
 
-	// More delay than that: the clock runs up to 5% fast. The delay is time
+	// More delay than that: the clock runs up to 15% fast. The delay is time
 	// the clock stood still before (or packets that began to arrive sooner,
 	// a ping drop), so this never runs more of the player's time than
 	// server time has passed. TimeMargin still checks every move as it runs.
@@ -8341,10 +8322,8 @@ function IGPlus_ABPlayout() {
 	// spot at normal pace when moves arrive.
 	Clock = IGPlus_ABBase() - IGPlus_ABDelay;
 	Limit = IGPlus_ABNewestTS + IGPLUS_AB_GRACE * IGPlus_ABMoveLen;
-	if (Clock > Limit) {
+	if (Clock > Limit)
 		IGPlus_ABDelay += Clock - Limit;
-		bStopped = true;
-	}
 	// Time above the cap runs at once, as without the queue. (Counted once
 	// for a stall: the delay is cut back to the cap every tick of it.)
 	if (IGPlus_ABDelay > MaxDelay) {
@@ -8360,20 +8339,6 @@ function IGPlus_ABPlayout() {
 	Clock = IGPlus_ABBase() - IGPlus_ABDelay;
 	while (IGPlus_ABHead != none && IGPlus_ABHead.TimeStamp <= Clock && bDeleteMe == false)
 		IGPlus_ABRunHead();
-
-	// The player stands still on the server from here: the other clients
-	// hold them too, until a move runs. The queue lets us see it coming.
-	// When it has just run out and no move arrived for longer than moves
-	// are apart, the stall has outlasted the delay. Held in this same tick,
-	// so the hold reaches the others with the last real position and they
-	// never move the player past it. If the next move comes a moment later
-	// after all, they showed a stop of one tick.
-	if (IGPlus_ABHead == none
-		&& (bStopped || Level.TimeSeconds - IGPlus_ABLastArrival > IGPLUS_AB_GRACE * IGPlus_ABMoveLen))
-		IGPlus_ABHold();
-	// Whatever else kept moves from running for longer than they are apart.
-	else if (Level.TimeSeconds - IGPlus_ABLastRun > IGPLUS_AB_GRACE * IGPlus_ABMoveLen + IGPlus_ABTickLen)
-		IGPlus_ABHold();
 
 	// On time again and the delay made up: back to running on arrival.
 	if (Target <= 0.0 && IGPlus_ABHeld == false
