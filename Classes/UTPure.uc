@@ -857,7 +857,8 @@ function CompensateFor(int Ping, optional Pawn Instigator, optional bool bHitsca
 		if (PRT.IGPlus_bPRTInterp && bbPlayer(DActual) != none)
 			D.CompStartTick(PRT.IGPlus_PRTInterpR, FMax(PRT.AverageServerDeltaTime, 0.001), PRT.IGPlus_bPRTInterpPast, PRT.IGPlus_bPRTInterpHeld, PRT.IGPlus_PRTInterpSpan,
 				0.001 * PRT.IGPlus_RewindExtraMs(0.0) * Level.TimeDilation / FMax(PRT.AverageServerDeltaTime, 0.001),
-				0.001 * PRT.IGPlus_LiftLeadMs() * Level.TimeDilation / FMax(PRT.AverageServerDeltaTime, 0.001), PRT.IGPlus_PRTInterpBase);
+				0.001 * PRT.IGPlus_LiftLeadMs() * Level.TimeDilation / FMax(PRT.AverageServerDeltaTime, 0.001), PRT.IGPlus_PRTInterpBase,
+				PRT.IGPlus_TI_CarryLen);
 		// A bot: its snapshots have no tick numbers (UTPlusDummy takes them from
 		// bbPlayers only), and the shooter's game draws it the stock way, at its
 		// newest update moved on to the moment of the shot. That moment is the

@@ -330,7 +330,9 @@ function CompStartSeen(float SeenTime, float ViewTime) {
 // DelayTicks: the delay that screen drew players with, in ticks. LeadTicks:
 // how far ahead of them it had the lifts (bbPlayer.IGPlus_TI_Lead).
 // Base: the tick number R is counted from (bbPlayer.IGPlus_TI_BaseShift).
-function CompStartTick(float R, float TickLen, optional bool bPast, optional bool bHeld, optional int Span, optional float DelayTicks, optional float LeadTicks, optional int Base) {
+// CarryLen: the tick length that client carries players on with
+// (bbPlayer.IGPlus_TI_CarryLen), so we carry them the same distance.
+function CompStartTick(float R, float TickLen, optional bool bPast, optional bool bHeld, optional int Span, optional float DelayTicks, optional float LeadTicks, optional int Base, optional float CarryLen) {
 	local int Idx, Scans, TickA, TickB;
 	local UTPlusSnapshot Snap, A, B;
 	local bool bHoldAfter;
@@ -402,8 +404,10 @@ function CompStartTick(float R, float TickLen, optional bool bPast, optional boo
 		// queued move ran (bbPlayer.IGPlus_ABPlayout), and that tick's snapshot
 		// is the move's, with bHeld set and no hold snapshot after it. The
 		// clients stop the player there, so the rewind does not carry them on.
+		if (CarryLen <= 0.0)
+			CarryLen = TickLen;
 		CompSwap(A, None, -1.0, A.ServerTimeStamp
-			+ class'bbPlayer'.static.IGPlus_TI_CarryTicks(R - float(A.Tick - Base), bHeld && (bHoldAfter || A.bHeld)) * TickLen);
+			+ class'bbPlayer'.static.IGPlus_TI_CarryTicks(R - float(A.Tick - Base), bHeld && (bHoldAfter || A.bHeld)) * CarryLen);
 	}
 	bCompTick = false;
 	bCompEase = false;

@@ -1142,6 +1142,13 @@ var byte IGPlus_NetMoveT;
 // speed as standing on 1 update in 5 (rig, ramp).
 var vector IGPlus_NetVel;
 var int IGPlus_TI_ServerTick;        // server: the number of the current tick. Sent to our own client.
+// Server: the average server tick (IGPlus_ABTick), sent to our own client when
+// it moves by over half a percent. Our client carries the others on with it,
+// and the server carries them with our copy for our shots, so both carry the
+// same distance. With each its own average (our client's from the tick numbers'
+// arrival, which leaves late ones out) a carried shot was tested 3 units from
+// where it was drawn on a server with uneven ticks (rig, 2.6 ticks at 400 uu/s).
+var float IGPlus_TI_CarryLen;
 // Client, on our own pawn: the server's tick clock as we see it.
 var int IGPlus_TI_SeenTick;          // the newest tick number that arrived
 var float IGPlus_TI_SeenAt;          // our time when it arrived
@@ -1473,6 +1480,7 @@ replication
 		IGPlus_PRTServerTick,
 		IGPlus_DetServerShotTS,
 		IGPlus_TI_ServerTick,
+		IGPlus_TI_CarryLen,
 		IGPlus_ABDelayMs,
 		KillCamDelay,
 		KillCamDuration,
@@ -8666,6 +8674,8 @@ function IGPlus_ABTick(float DeltaTime) {
 		IGPlus_ABTickLen = DeltaTime;
 	else
 		IGPlus_ABTickLen += (DeltaTime - IGPlus_ABTickLen) * 0.02;
+	if (IGPlus_TI_CarryLen <= 0.0 || Abs(IGPlus_ABTickLen - IGPlus_TI_CarryLen) > 0.005 * IGPlus_TI_CarryLen)
+		IGPlus_TI_CarryLen = IGPlus_ABTickLen;
 
 	// The client's clock seen from here: the lowest (arrival - timestamp) of
 	// the last 3 to 4 seconds. Taken here, where Level.TimeSeconds is the
@@ -17572,18 +17582,24 @@ simulated function vector IGPlus_TI_SamplePaced(float TickLen) {
 // IGPLUS_TI_MAX_CARRY ticks (the next update is on its way). Past that they
 // run on from there on our screen (IGPlus_TI_After, IGPlus_TI_Over), then stop.
 // bHeld: the server holds them still, so they are not carried on at all.
-// The server stands them the same way for a shot (UTPlusDummy.CompStartTick).
+// The server stands them the same way for a shot (UTPlusDummy.CompStartTick),
+// with the same tick length for the carry (IGPlus_TI_CarryLen).
 simulated function vector IGPlus_TI_Sample(float R, float TickLen, optional bool bHeld) {
 	local int i, A, B;
+	local bbPlayer LP;
 
 	if (IGPlus_TI_Num == 0)
 		return IGPlus_LocationOffsetFix_OldLocation;
 	B = (IGPlus_TI_Head - 1) & 31;
 	if (IGPlus_TI_GravZ == 0.0)
 		IGPlus_TI_GravZ = Level.ZoneGravity.Z;
-	if (R >= float(IGPlus_TI_Tick[B]))
+	if (R >= float(IGPlus_TI_Tick[B])) {
+		LP = bbPlayer(GetLocalPlayer());
+		if (LP != None && LP.IGPlus_TI_CarryLen > 0.0)
+			TickLen = LP.IGPlus_TI_CarryLen;
 		return IGPlus_TI_CarrySpot(self, IGPlus_TI_Loc[B], IGPlus_TI_Vel[B], IGPlus_TI_CarryTicks(R - float(IGPlus_TI_Tick[B]), bHeld) * TickLen,
 			IGPlus_TI_Air[B] != 0, IGPlus_TI_GravZ, default.CollisionHeight, default.CollisionRadius);
+	}
 	for (i = IGPlus_TI_Num - 1; i > 0; i--) {
 		B = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 31;
 		A = (B - 1) & 31;
