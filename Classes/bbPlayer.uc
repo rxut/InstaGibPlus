@@ -4641,7 +4641,7 @@ static function int IGPlus_TI_Pack(float R, optional bool bPast, optional bool b
 	// An eased stall (IGPlus_TI_SpanEase): its lead rides in the delay's bits.
 	// It is the delay the ease began with, to half a tick.
 	if (IGPlus_TI_SpanEase(Span, bPast))
-		D = D | (((Span >> 8) & 31) << 26);
+		D = D | (1 << 25) | (((Span >> 8) & 31) << 26);
 	else
 		D = D | (Clamp(int(Delay * 2.0 + 0.5), 0, 31) << 26);
 	return D;
@@ -4651,29 +4651,43 @@ static function float IGPlus_TI_UnpackDelay(int Data) {
 	return float((Data >>> 26) & 0x1F) * 0.5;
 }
 // The two updates a player was drawn between at tick position R, as one
-// number: in the low 2 bits how many ticks before R's tick the older one is,
-// in the next 2 bits how many ticks after the tick that follows R's the newer
-// one is. 3 stands for 3 or more. 0 is the usual case: an update for R's tick
-// and one for the next.
+// number: how many ticks before R's tick the older one is (bits 0, 1 and 4),
+// and how many ticks after the tick that follows R's the newer one is (bits 2,
+// 3 and 5), each as the rest of a division by 8. 0 is the usual case: an
+// update for R's tick and one for the next. The server takes its snapshot
+// that is that far away, or a multiple of 8 further (IGPlus_TI_SpanFirst,
+// IGPlus_TI_SpanAfter). Counted only up to 3, the server took the first
+// snapshot 3 or more ticks on, which after a stall could be one this screen
+// never got (two updates in one frame): 2 to 3 ticks in 100 were tested
+// between other updates than were drawn, up to 45 units apart (rig, stalls).
 static function int IGPlus_TI_Span(int RTick, int TickA, int TickB) {
-	return Clamp(RTick - TickA, 0, 3) | (Clamp(TickB - RTick - 1, 0, 3) << 2);
+	local int A, B;
+
+	A = Max(RTick - TickA, 0) & 7;
+	B = Max(TickB - RTick - 1, 0) & 7;
+	return (A & 3) | ((B & 3) << 2) | ((A & 4) << 2) | ((B & 4) << 3);
 }
 static function int IGPlus_TI_UnpackSpan(int Data) {
 	local int Span;
 
 	Span = ((Data >>> 11) & 15) | (((Data >>> 16) & 3) << 4);
-	if (IGPlus_TI_SpanEase(Span, (Data & (1 << 24)) != 0))
-		Span = Span | (((Data >>> 26) & 31) << 8);
+	if ((Data & (1 << 24)) == 0 && (Data & (1 << 25)) != 0)
+		Span = Span | 64 | (((Data >>> 26) & 31) << 8);
 	return Span;
 }
-// The tick of the older of those two updates, for a report at tick RTick.
+// The tick of the older of those two updates, for a report at tick RTick
+// (or a multiple of 8 before it, IGPlus_TI_Span).
 // Past the newest update (bPast) the low 5 bits of Span count the ticks since
 // it. Bit 5 (IGPLUS_TI_SPAN_ALL): our own download was late, so every player
 // on our screen was drawn past their newest update, not this one alone.
 static function int IGPlus_TI_SpanFirst(int RTick, int Span, bool bPast) {
 	if (bPast)
 		return RTick - (Span & 31);
-	return RTick - (Span & 3);
+	return RTick - ((Span & 3) | ((Span >> 2) & 4));
+}
+// The tick of the newer one, or a multiple of 8 after it. Not past the newest update.
+static function int IGPlus_TI_SpanAfter(int RTick, int Span) {
+	return RTick + 1 + (((Span >> 2) & 3) | ((Span >> 3) & 4));
 }
 // How many ticks a player is carried on by their velocity, Past ticks after
 // their newest update. None while the server holds them still (Adaptive
@@ -4825,10 +4839,10 @@ static function vector IGPlus_TI_EaseGap(Actor Tracer, vector LocA, vector VelA,
 static function bool IGPlus_TI_EaseIsGap(int Ticks) {
 	return Ticks >= IGPLUS_TI_EASE_GAP;
 }
-// Was the player drawn with a stall eased out? Bit 4 of a shot's Span says so
-// (free while they are not past their newest update).
+// Was the player drawn with a stall eased out? Bit 6 of a shot's Span says so.
+// In the report it is the held bit, which only counts past the newest update.
 static function bool IGPlus_TI_SpanEase(int Span, bool bPast) {
-	return bPast == false && (Span & 16) != 0;
+	return bPast == false && (Span & 64) != 0;
 }
 // How many ticks before the first update after the stall the share starts to
 // fall: bits 8 to 12 of that Span, in half ticks.
@@ -5055,7 +5069,7 @@ function IGPlus_PRTNoteInterp(int Data, WeaponSettingsRepl WS) {
 	TickLen = FMax(AverageServerDeltaTime, 0.001);
 	IGPlus_bPRTInterp = true;
 	IGPlus_bPRTInterpPast = (Data & (1 << 24)) != 0;
-	IGPlus_bPRTInterpHeld = (Data & (1 << 25)) != 0;
+	IGPlus_bPRTInterpHeld = (Data & (1 << 24)) != 0 && (Data & (1 << 25)) != 0;
 	IGPlus_PRTInterpR = IGPlus_TI_Unpack(Data, G);
 	IGPlus_PRTInterpSpan = IGPlus_TI_UnpackSpan(Data);
 	IGPlus_PRTInterpDelayMs = 1000.0 * FMin(IGPlus_TI_UnpackDelay(Data), IGPLUS_TI_MAX_DELAY) * TickLen / Level.TimeDilation;
@@ -9593,7 +9607,7 @@ function IGPlus_ClientShotTraceDebug(Actor Other, Actor Drawn, bool bRule, vecto
 	// that was past their newest update, that update's tick, and their delay.
 	if (IGPlus_EnableTickInterp)
 		S = S@"shownR="$IGPlus_TI_Str(Best.IGPlus_ShownR, IGPlus_TI_TickBase)@"past="$Best.IGPlus_bShownPast@"all="$(Best.IGPlus_bShownPast && (Best.IGPlus_ShownSpan & IGPLUS_TI_SPAN_ALL) != 0)@"ease="$IGPlus_TI_SpanEase(Best.IGPlus_ShownSpan, Best.IGPlus_bShownPast)@"held="$Best.IGPlus_bShownHeld@"duck="$Best.IGPlus_ShownDuck
-			@"ticks="$(IGPlus_TI_TickBase + IGPlus_TI_SpanFirst(int(Best.IGPlus_ShownR), Best.IGPlus_ShownSpan, Best.IGPlus_bShownPast))$"-"$(IGPlus_TI_TickBase + int(Best.IGPlus_ShownR) + 1 + ((Best.IGPlus_ShownSpan >> 2) & 3))
+			@"ticks="$(IGPlus_TI_TickBase + IGPlus_TI_SpanFirst(int(Best.IGPlus_ShownR), Best.IGPlus_ShownSpan, Best.IGPlus_bShownPast))$"-"$(IGPlus_TI_TickBase + IGPlus_TI_SpanAfter(int(Best.IGPlus_ShownR), Best.IGPlus_ShownSpan))
 			@"newTick="$(IGPlus_TI_TickBase + Best.IGPlus_TI_Tick[(Best.IGPlus_TI_Head - 1) & 31])@"delay="$IGPlus_Fmt1(Best.IGPlus_TI_Delay)
 			@"tickMs="$IGPlus_Fmt1(1000.0 * IGPlus_TI_TickLen);
 	ClientDebugMessage("Own trace:"@S);
@@ -18803,7 +18817,7 @@ simulated function IGPlus_TI_EaseBegin(int Full, int Delta, float TickLen) {
 	IGPlus_TI_EaseVel = IGPlus_TI_Vel[A];
 	IGPlus_TI_EaseAir = IGPlus_TI_Air[A];
 	// The share falls from the drawn moment, to the half tick after it.
-	IGPlus_TI_EaseCode = 16 | (Clamp(int((float(Full) - IGPlus_TI_DrawnR) * 2.0), 0, 31) << 8);
+	IGPlus_TI_EaseCode = 64 | (Clamp(int((float(Full) - IGPlus_TI_DrawnR) * 2.0), 0, 31) << 8);
 	if (IGPlus_TI_GravZ == 0.0)
 		IGPlus_TI_GravZ = Level.ZoneGravity.Z;
 	E0 = float(Full) - IGPlus_TI_EaseLead(IGPlus_TI_EaseCode);

@@ -321,21 +321,22 @@ function CompStartSeen(float SeenTime, float ViewTime) {
 // told it that we hold them (Adaptive Buffering). That is only taken when a
 // hold of ours did follow that snapshot.
 // Span: the two updates the client drew between (bbPlayer.IGPlus_TI_Span).
-// Its older one is Span & 3 ticks before R's tick, its newer one
-// (Span >> 2) & 3 ticks after the tick that follows. A snapshot of ours
-// between those two never reached that client (two updates in one of its
-// frames, or a lost packet), so it is left out here too. 0: the snapshot of
-// R's tick and the next one. With bPast it counts the ticks from the client's
-// newest update to R's tick (bbPlayer.IGPlus_TI_SpanFirst).
+// Its older one is IGPlus_TI_SpanFirst, its newer one IGPlus_TI_SpanAfter, or
+// a multiple of 8 ticks further away (the report holds each distance as the
+// rest of a division by 8): the nearest snapshot of ours that far away is it.
+// A snapshot of ours between those two never reached that client (two
+// updates in one of its frames, or a lost packet), so it is left out here
+// too. 0: the snapshot of R's tick and the next one. With bPast it counts the
+// ticks from the client's newest update to R's tick.
 // DelayTicks: the delay that screen drew players with, in ticks. LeadTicks:
 // how far ahead of them it had the lifts (bbPlayer.IGPlus_TI_Lead).
 // Base: the tick number R is counted from (bbPlayer.IGPlus_TI_BaseShift).
 // CarryLen: the tick length that client carries players on with
 // (bbPlayer.IGPlus_TI_CarryLen), so we carry them the same distance.
 function CompStartTick(float R, float TickLen, optional bool bPast, optional bool bHeld, optional int Span, optional float DelayTicks, optional float LeadTicks, optional int Base, optional float CarryLen) {
-	local int Idx, Scans, TickA, TickB;
+	local int Idx, Scans, TickA, TickB, Pass;
 	local UTPlusSnapshot Snap, A, B;
-	local bool bHoldAfter;
+	local bool bHoldAfter, bRest;
 
 	bCompFirstHittable = false;
 	if (Actual == none || Actual.bDeleteMe || Actual.Health <= 0)
@@ -346,6 +347,7 @@ function CompStartTick(float R, float TickLen, optional bool bPast, optional boo
 	NoteLift(R + DelayTicks, TickLen, DelayTicks, LeadTicks, Base);
 
 	TickA = Base + class'bbPlayer'.static.IGPlus_TI_SpanFirst(int(R), Span, bPast);
+	bRest = bPast == false;
 	// The report is about one player and every player is stood by it. A
 	// player whose moves kept running after that update was not drawn past
 	// their newest one: they stand between their own two snapshots around R.
@@ -356,32 +358,47 @@ function CompStartTick(float R, float TickLen, optional bool bPast, optional boo
 		bHeld = false;
 		Span = 0;
 		TickA = Base + int(R);
+		// (the nearest snapshots around R, whatever their distance)
+		bRest = false;
 	}
-	TickB = Base + int(R) + 1 + ((Span >> 2) & 3);
+	if (bPast)
+		TickB = Base + int(R) + 1 + ((Span >> 2) & 3);
+	else
+		TickB = Base + class'bbPlayer'.static.IGPlus_TI_SpanAfter(int(R), Span);
 	// The shooter's screen was easing a stall out (bbPlayer.IGPlus_TI_EaseShare).
 	bCompEase = false;
 	if (class'bbPlayer'.static.IGPlus_TI_SpanEase(Span, bPast))
 		EaseFind(R, CarryLen, Base, class'bbPlayer'.static.IGPlus_TI_EaseLead(Span));
 
-	Idx = DataIndex;
-	for (Scans = 0; Scans < arraycount(Data); Scans++) {
-		Idx = (Idx - 1 + arraycount(Data)) % arraycount(Data);
-		Snap = Data[Idx];
-		if (Snap == None || Snap.ServerTimeStamp <= 0)
-			continue;
-		if (Snap.bNoMove) {
-			// A snapshot with no move: a hold started or ended. Going back in
-			// time, the last one seen before A tells what followed A.
-			bHoldAfter = Snap.bHeld;
-			continue;
-		}
-		if (Snap.Tick <= TickA) {
-			A = Snap;
-			break;
-		}
-		if (Snap.Tick >= TickB)
-			B = Snap;
+	// (A second time without the rests if no snapshot of ours had one: one we
+	// no longer keep. Then as before they were sent.)
+	for (Pass = 0; Pass < 2; Pass++) {
+		A = None;
+		B = None;
 		bHoldAfter = false;
+		Idx = DataIndex;
+		for (Scans = 0; Scans < arraycount(Data); Scans++) {
+			Idx = (Idx - 1 + arraycount(Data)) % arraycount(Data);
+			Snap = Data[Idx];
+			if (Snap == None || Snap.ServerTimeStamp <= 0)
+				continue;
+			if (Snap.bNoMove) {
+				// A snapshot with no move: a hold started or ended. Going back in
+				// time, the last one seen before A tells what followed A.
+				bHoldAfter = Snap.bHeld;
+				continue;
+			}
+			if (Snap.Tick <= TickA && (bRest == false || ((TickA - Snap.Tick) & 7) == 0)) {
+				A = Snap;
+				break;
+			}
+			if (Snap.Tick >= TickB && (bRest == false || ((Snap.Tick - TickB) & 7) == 0))
+				B = Snap;
+			bHoldAfter = false;
+		}
+		if (A != None || bRest == false)
+			break;
+		bRest = false;
 	}
 	CompTickA = 0;
 	CompTickB = 0;

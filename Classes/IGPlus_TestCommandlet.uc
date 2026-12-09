@@ -526,7 +526,7 @@ function TestFireOrder() {
 // Tick Interpolation: the tick position a shot reports, and the tick number
 // of an update from its low 8 bits.
 function TestTickInterp() {
-	local int P;
+	local int P, Q;
 
 	P = class'bbPlayer'.static.IGPlus_TI_Pack(70000.5);
 	LogTestResult(P < 0 && Abs(class'bbPlayer'.static.IGPlus_TI_Unpack(P, 70003) - 70000.5) < 0.005,
@@ -654,11 +654,17 @@ function TestTickInterp() {
 	// A stall of 10 ticks at a dodge's speed is movement, not a teleport.
 	LogTestResult(class'bbPlayer'.static.IGPlus_TI_IsJump(vect(0,0,0), vect(100,0,0), 10, 0.01) == false,
 		"TickInterp_a_long_gap_at_speed_is_still_movement");
-	// The two updates a player was drawn between ride in 4 bits of the report.
+	// The two updates a player was drawn between ride in 6 bits of the report,
+	// each side's distance as the rest of a division by 8.
 	LogTestResult(class'bbPlayer'.static.IGPlus_TI_Span(1915, 1915, 1916) == 0
 		&& class'bbPlayer'.static.IGPlus_TI_Span(1915, 1915, 1917) == 4
 		&& class'bbPlayer'.static.IGPlus_TI_Span(1915, 1914, 1916) == 1
-		&& class'bbPlayer'.static.IGPlus_TI_Span(1915, 1900, 1930) == 15,
+		&& class'bbPlayer'.static.IGPlus_TI_Span(1915, 1900, 1930) == (3 | 8 | 16 | 32)
+		&& class'bbPlayer'.static.IGPlus_TI_SpanFirst(1915, class'bbPlayer'.static.IGPlus_TI_Span(1915, 1910, 1916), false) == 1910
+		&& class'bbPlayer'.static.IGPlus_TI_SpanAfter(1915, class'bbPlayer'.static.IGPlus_TI_Span(1915, 1910, 1923)) == 1923
+		&& class'bbPlayer'.static.IGPlus_TI_SpanAfter(1915, class'bbPlayer'.static.IGPlus_TI_Span(1915, 1915, 1930)) == 1922
+		&& class'bbPlayer'.static.IGPlus_TI_UnpackSpan(class'bbPlayer'.static.IGPlus_TI_Pack(1915.5, false, false, 2.0,
+			class'bbPlayer'.static.IGPlus_TI_Span(1915, 1910, 1923))) == class'bbPlayer'.static.IGPlus_TI_Span(1915, 1910, 1923),
 		"TickInterp_the_two_updates_drawn_between_are_counted_from_the_tick_position");
 	P = class'bbPlayer'.static.IGPlus_TI_Pack(70000.5, true, false, 2.5, 6);
 	LogTestResult(class'bbPlayer'.static.IGPlus_TI_UnpackSpan(P) == 6
@@ -676,16 +682,22 @@ function TestTickInterp() {
 	// What fades is the gap between the carried spot and the updates' at the start of the ease.
 	LogTestResult(VSize(class'bbPlayer'.static.IGPlus_TI_EaseGap(None, vect(0,0,0), vect(100,0,0), false, 0.0, 39.0, vect(0,50,0), 5.0, 10, 0.01) - vect(5,-25,0)) < 0.001,
 		"TickInterp_the_ease_fades_the_gap_between_the_carried_spot_and_the_updates");
-	// Its mark rides in a Span bit a report only needs past the newest update,
-	// and its lead (half ticks) in the delay's bits: it is the delay it began with.
-	P = class'bbPlayer'.static.IGPlus_TI_Pack(70000.5, false, false, 9.0, 5 | 16 | (7 << 8));
+	// Its mark rides in the report's held bit, which only counts past the newest
+	// update, and its lead (half ticks) in the delay's bits: it is the delay it began with.
+	P = class'bbPlayer'.static.IGPlus_TI_Pack(70000.5, false, false, 9.0, 5 | 64 | (7 << 8));
+	Q = class'bbPlayer'.static.IGPlus_TI_Pack(70000.5, false, false, 9.0, 63 | 64 | (7 << 8));
 	LogTestResult(class'bbPlayer'.static.IGPlus_TI_SpanEase(class'bbPlayer'.static.IGPlus_TI_UnpackSpan(P), false)
 		&& class'bbPlayer'.static.IGPlus_TI_EaseLead(class'bbPlayer'.static.IGPlus_TI_UnpackSpan(P)) == 3.5
 		&& class'bbPlayer'.static.IGPlus_TI_UnpackDelay(P) == 3.5
 		&& class'bbPlayer'.static.IGPlus_TI_SpanFirst(1915, class'bbPlayer'.static.IGPlus_TI_UnpackSpan(P), false) == 1914
-		&& class'bbPlayer'.static.IGPlus_TI_SpanEase(16 | 5, true) == false
-		&& class'bbPlayer'.static.IGPlus_TI_UnpackSpan(class'bbPlayer'.static.IGPlus_TI_Pack(500.75, true, false, 4.0, 16 | 5)) == (16 | 5)
-		&& Abs(class'bbPlayer'.static.IGPlus_TI_UnpackDelay(class'bbPlayer'.static.IGPlus_TI_Pack(500.75, true, false, 4.0, 16 | 5)) - 4.0) < 0.01
+		// with the widest span between two updates the mark and the span both come through
+		&& class'bbPlayer'.static.IGPlus_TI_SpanEase(class'bbPlayer'.static.IGPlus_TI_UnpackSpan(Q), false)
+		&& class'bbPlayer'.static.IGPlus_TI_SpanFirst(1915, class'bbPlayer'.static.IGPlus_TI_UnpackSpan(Q), false) == 1908
+		&& class'bbPlayer'.static.IGPlus_TI_SpanAfter(1915, class'bbPlayer'.static.IGPlus_TI_UnpackSpan(Q)) == 1923
+		&& class'bbPlayer'.static.IGPlus_TI_SpanEase(64 | 5, true) == false
+		// past the newest update the bit is the held bit again, not the mark
+		&& class'bbPlayer'.static.IGPlus_TI_UnpackSpan(class'bbPlayer'.static.IGPlus_TI_Pack(500.75, true, true, 4.0, 16 | 5)) == (16 | 5)
+		&& Abs(class'bbPlayer'.static.IGPlus_TI_UnpackDelay(class'bbPlayer'.static.IGPlus_TI_Pack(500.75, true, true, 4.0, 16 | 5)) - 4.0) < 0.01
 		&& class'bbPlayer'.static.IGPlus_TI_EaseIsGap(3) == false && class'bbPlayer'.static.IGPlus_TI_EaseIsGap(4),
 		"TickInterp_the_ease_mark_and_lead_ride_in_the_report_and_not_past_the_newest_update");
 	// 11 bits of the tick number: a report from just before the count wraps is still read right.
