@@ -1220,6 +1220,7 @@ var bool IGPlus_TI_bRunOn;           // a run on is under way
 var int IGPlus_TI_EaseCode, IGPlus_TI_EaseTa, IGPlus_TI_EaseTb;
 var vector IGPlus_TI_EaseLoc, IGPlus_TI_EaseVel, IGPlus_TI_EaseOff;
 var byte IGPlus_TI_EaseAir;
+var bool IGPlus_TI_bPlacePending;    // another player's pawn: put back in the map by its own Tick, PreRender has yet to place it
 var float IGPlus_TI_PendingDelta;    // our client: frame time since the last drawing, for PreRender's pass over the other players
 // The crouch that came with each update, and the one that goes with the tick
 // position drawn: the older update's, as the server takes the older snapshot's.
@@ -17409,6 +17410,24 @@ simulated event Tick(float DeltaTime) {
 	if (IGPlus_TI_Use()) {
 		if (bTIPass == false && IGPlus_LocationOffsetFix_Moved)
 			IGPlus_TI_After(DeltaTime);
+		else if (bTIPass && IGPlus_LocationOffsetFix_Moved && IGPlus_TI_Num > 0 && bHidden == false) {
+			// Until PreRender places this player, they stand where the last
+			// frame drew them and not outside the map: the engine reads a
+			// sound's spot from the pawn before PreRender runs.
+			if (IGPlus_LocationOffsetFix_CollisionDummy != none) {
+				IGPlus_LocationOffsetFix_CollisionDummy.bCollideWorld = false;
+				IGPlus_LocationOffsetFix_CollisionDummy.SetCollision(false, false, false);
+			}
+			if (IGPlus_LocationOffsetFix_WasVelocityReplicated() == false)
+				Velocity = IGPlus_LocationOffsetFix_Velocity;
+			bCollideWorld = false;
+			SetLocation(IGPlus_LocationOffsetFix_OldLocation);
+			bCollideWorld = true;
+			// Back in the map, so a shot's trace this tick does not park them again
+			// (IGPlus_LocationOffsetFix_Restore). PreRender still has to place them.
+			IGPlus_LocationOffsetFix_Moved = false;
+			IGPlus_TI_bPlacePending = true;
+		}
 	} else if (IGPlus_LOFActive() || IGPlus_LocationOffsetFix_Moved) {
 		IGPlus_LocationOffsetFix_After(DeltaTime);
 	}
@@ -18868,8 +18887,9 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 	local int Full, Prev, Delta, i;
 	local float Target, TickLen, Newest, MoveT, OverWas, RunCos;
 
-	if (IGPlus_LocationOffsetFix_Moved == false)
+	if (IGPlus_LocationOffsetFix_Moved == false && IGPlus_TI_bPlacePending == false)
 		return;
+	IGPlus_TI_bPlacePending = false;
 	if (IGPlus_LocationOffsetFix_CollisionDummy != none) {
 		IGPlus_LocationOffsetFix_CollisionDummy.bCollideWorld = false;
 		IGPlus_LocationOffsetFix_CollisionDummy.SetCollision(false, false, false);
