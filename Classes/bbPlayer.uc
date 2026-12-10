@@ -510,9 +510,15 @@ var vector IGPlus_PSALastClientSpot;
 // when it fired (-1: not known), and which of the two the shot left from
 // (IGPlus_PSAShotOrigin). 0 ours, 1 the client's because the two were close,
 // 2 the client's after a push it had not seen, 3 the client's while a lift
-// carried us along before the one on its screen did.
+// carried us along before the one on its screen did, 4 ours with the players
+// tested on the client's line (IGPlus_ShotLineStart).
 var float IGPlus_ShotOriginGap;
 var int IGPlus_ShotOriginFrom;
+// Server: for the shot being run, the client's own spot when it fired, where
+// that is known to within a unit (IGPlus_PSAShotOrigin).
+var vector IGPlus_ShotClientStart;
+var bool IGPlus_bShotClientStart;
+const IGPLUS_SHOT_LINE_MAX = 50.0; // furthest the client's spot may be from ours for its line to count, units
 // Server: the lift we stood on last, when and where on it. For the shot being
 // run: the lift its client fired from when we do not stand on it
 // (IGPlus_ClientStillRides), and the lift lead worked out for it
@@ -678,6 +684,8 @@ var string IGPlus_PendPRTReason;
 var int IGPlus_PendVerdict, IGPlus_PendEyeByte;
 var float IGPlus_PendShotOriginGap;
 var int IGPlus_PendShotOriginFrom;
+var vector IGPlus_PendShotClientStart;
+var bool IGPlus_bPendShotClientStart;
 var bool IGPlus_bPendPRTInterp, IGPlus_bPendPRTInterpPast, IGPlus_bPendPRTInterpHeld;
 var float IGPlus_PendPRTInterpR;
 var int IGPlus_PendPRTInterpBase;
@@ -4151,6 +4159,7 @@ function vector IGPlus_PSAShotOrigin(IGPlus_ServerMove SM, float PrevTS, int Mer
 
 	IGPlus_ShotOriginGap = -1.0;
 	IGPlus_ShotOriginFrom = 0;
+	IGPlus_bShotClientStart = false;
 	IGPlus_ShotLift = None;
 	IGPlus_bShotLead = false;
 	if (MergeCount != 0)
@@ -4190,6 +4199,11 @@ function vector IGPlus_PSAShotOrigin(IGPlus_ServerMove SM, float PrevTS, int Mer
 
 	Gap = Location - ClientStart;
 	IGPlus_ShotOriginGap = VSize(Gap);
+	// For IGPlus_ShotLineStart. Worked back from this move's end the spot is
+	// off by half the acceleration times the move's length squared: under
+	// half a unit up to 20 ms.
+	IGPlus_ShotClientStart = ClientStart;
+	IGPlus_bShotClientStart = bExact || SM.MoveDeltaTime <= 0.02;
 	// We stand on a moving lift and the client was still in the air over its
 	// own when it fired (ours is ahead and met us first). It is not yet the
 	// whole lift lead behind us: the lead for this shot is how far it is.
@@ -4253,6 +4267,54 @@ function vector IGPlus_PSAShotOrigin(IGPlus_ServerMove SM, float PrevTS, int Mer
 // MaxLocError is 3.0 for the square of the distance.
 static function bool IGPlus_ShotOriginIsNear(float Gap) {
 	return Gap >= 0.0 && Gap * Gap <= 3.0;
+}
+
+// Further apart than that, up to IGPLUS_SHOT_LINE_MAX: the shot leaves from
+// our own spot and the players are tested on the client's line.
+static function bool IGPlus_ShotLineGap(float Gap) {
+	return Gap >= 0.0 && Gap * Gap > 3.0 && Gap <= IGPLUS_SHOT_LINE_MAX;
+}
+
+// Server, rifle and sniper: we fire from our own spot because the client's
+// was too far off (a body it ran into here and not on its screen, a
+// correction on its way). The same aim from our spot runs beside the line
+// the shooter's screen had, by up to the gap: a hit there can miss here, and
+// a miss there can hit here. So the players are tested on the client's own
+// line. True with the spot that line starts from (the eye height is the
+// caller's to add).
+function bool IGPlus_ShotLineStart(out vector Start) {
+	if (IGPlus_bShotClientStart == false || IGPlus_ShotOriginFrom != 0 || IGPlus_ShotLineGap(IGPlus_ShotOriginGap) == false)
+		return false;
+	Start = IGPlus_ShotClientStart;
+	return true;
+}
+
+// Server: what a shot hit whose players were tested on the client's line.
+// Other is what our own line met, Other2 at Hit2 what the client's line met,
+// Eye where our line starts and EndTrace where it ends. A player on the
+// client's line is hit when the point shows from our eye with nothing of the
+// level between: where we have the shooter still decides what it can see.
+// No such player is a miss, also where our own line crossed one (the
+// shooter's screen had the beam beside them), and the beam ends where our
+// line meets the level.
+function Actor IGPlus_ShotLineResult(Actor Other, Actor Other2, vector Eye, vector EndTrace, vector Hit2, vector Normal2, out vector HitLocation, out vector HitNormal) {
+	if (Pawn(Other2) != None) {
+		if (IGPlus_PSAClear(Eye, Hit2)) {
+			IGPlus_ShotOriginFrom = 4;
+			if (Other != Other2)
+				ClientDebugMessage("Shot line (server): hit taken from our screen's line,"@IGPlus_ShotOriginGap@"uu from the server's");
+			HitLocation = Hit2;
+			HitNormal = Normal2;
+			return Other2;
+		}
+		ClientDebugMessage("Shot line (server): hit on our screen's line is out of view from the server's spot,"@IGPlus_ShotOriginGap@"uu away");
+	}
+	IGPlus_ShotRewound = None;
+	if (Pawn(Other) == None)
+		return Other;
+	IGPlus_ShotOriginFrom = 4;
+	ClientDebugMessage("Shot line (server): the server's line crossed a player, our screen's did not,"@IGPlus_ShotOriginGap@"uu apart");
+	return Trace(HitLocation, HitNormal, EndTrace, Eye, false);
 }
 
 // Server: in the air, and a moving lift under us carried us along before the
@@ -8567,6 +8629,8 @@ function bool IGPlus_QueueShot(Weapon W, rotator View, vector Loc) {
 	IGPlus_PendEyeByte = IGPlus_ShotEyeByte;
 	IGPlus_PendShotOriginGap = IGPlus_ShotOriginGap;
 	IGPlus_PendShotOriginFrom = IGPlus_ShotOriginFrom;
+	IGPlus_PendShotClientStart = IGPlus_ShotClientStart;
+	IGPlus_bPendShotClientStart = IGPlus_bShotClientStart;
 	// A shot without data: its line now, while its own move is the running one.
 	IGPlus_bPendNoData = IGPlus_ClientHitVerdict == 0 && IGPlus_ShotCarriesVerdict(W);
 	IGPlus_bPendNoDataGap = IGPlus_ShotGap > 0.0;
@@ -8583,8 +8647,9 @@ function IGPlus_RunPendingShot() {
 	local float NoteTS, SeenTime, ViewTime, LagMs;
 	local int NoteTick, Verdict, EyeByte, InterpSpan, InterpBase, OriginFrom;
 	local string Reason;
-	local bool bDrawnDiffers, bInterp, bInterpPast, bInterpHeld;
+	local bool bDrawnDiffers, bInterp, bInterpPast, bInterpHeld, bClientStart;
 	local float InterpR, OriginGap;
+	local vector ClientStart;
 
 	if (IGPlus_bShotPending == false)
 		return;
@@ -8627,6 +8692,8 @@ function IGPlus_RunPendingShot() {
 	EyeByte = IGPlus_ShotEyeByte;
 	OriginGap = IGPlus_ShotOriginGap;
 	OriginFrom = IGPlus_ShotOriginFrom;
+	ClientStart = IGPlus_ShotClientStart;
+	bClientStart = IGPlus_bShotClientStart;
 
 	IGPlus_PRTNoteTS = IGPlus_PendPRTNoteTS;
 	IGPlus_PRTNoteTick = IGPlus_PendPRTNoteTick;
@@ -8645,6 +8712,8 @@ function IGPlus_RunPendingShot() {
 	IGPlus_ShotEyeByte = IGPlus_PendEyeByte;
 	IGPlus_ShotOriginGap = IGPlus_PendShotOriginGap;
 	IGPlus_ShotOriginFrom = IGPlus_PendShotOriginFrom;
+	IGPlus_ShotClientStart = IGPlus_PendShotClientStart;
+	IGPlus_bShotClientStart = IGPlus_bPendShotClientStart;
 
 	IGPlus_SDShotTS = IGPlus_PendShotTS;
 	IGPlus_bShotFromQueue = true;
@@ -8679,6 +8748,8 @@ function IGPlus_RunPendingShot() {
 	IGPlus_ShotEyeByte = EyeByte;
 	IGPlus_ShotOriginGap = OriginGap;
 	IGPlus_ShotOriginFrom = OriginFrom;
+	IGPlus_ShotClientStart = ClientStart;
+	IGPlus_bShotClientStart = bClientStart;
 }
 
 // Server, every tick (ServerTick), for every player.
@@ -8911,6 +8982,7 @@ function IGPlus_RunShotCopy(IGPlus_ServerMove SM) {
 	IGPlus_ShotEyeByte = (SM.ShotCopyData >> 4) & 0xFF;
 	IGPlus_ShotOriginGap = -1.0;
 	IGPlus_ShotOriginFrom = 0;
+	IGPlus_bShotClientStart = false;
 	IGPlus_ShotLift = None;
 	IGPlus_bShotLead = false;
 	IGPlus_DetProcessStep(W, SM.ShotCopyTS, View, Location, true, false, false, false, true,
@@ -10238,6 +10310,8 @@ function IGPlus_HitCompare(Actor Other, bool bHead, vector Start, vector Dir, ve
 			S = S@"origin=push";
 		else if (IGPlus_ShotOriginFrom == 3)
 			S = S@"origin=lift";
+		else if (IGPlus_ShotOriginFrom == 4)
+			S = S@"origin=server line=client";
 		else
 			S = S@"origin=server";
 	}

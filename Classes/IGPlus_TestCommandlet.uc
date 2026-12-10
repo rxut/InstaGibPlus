@@ -710,6 +710,12 @@ function TestTickInterp() {
 	LogTestResult(class'bbPlayer'.static.IGPlus_ShotOriginIsNear(0.0) && class'bbPlayer'.static.IGPlus_ShotOriginIsNear(1.7)
 		&& class'bbPlayer'.static.IGPlus_ShotOriginIsNear(1.8) == false && class'bbPlayer'.static.IGPlus_ShotOriginIsNear(-1.0) == false,
 		"ShotOrigin_the_client_spot_counts_only_inside_the_movement_tolerance");
+	// Past that tolerance and up to 50 units the shot leaves from our own
+	// spot and the players are tested on the client's line.
+	LogTestResult(class'bbPlayer'.static.IGPlus_ShotLineGap(1.7) == false && class'bbPlayer'.static.IGPlus_ShotLineGap(1.8)
+		&& class'bbPlayer'.static.IGPlus_ShotLineGap(50.0) && class'bbPlayer'.static.IGPlus_ShotLineGap(50.1) == false
+		&& class'bbPlayer'.static.IGPlus_ShotLineGap(-1.0) == false,
+		"ShotLine_the_client_line_counts_from_the_movement_tolerance_to_50_units");
 	// A lift carried us up before the client's own lift did: the client's
 	// spot counts while it is behind ours on the lift's path, no further than
 	// the lift went.

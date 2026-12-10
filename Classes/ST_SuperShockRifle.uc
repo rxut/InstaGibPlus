@@ -336,8 +336,9 @@ function DeterministicTraceFire(rotator ShotRot, vector ShotLoc) {
 	local vector HitLocation, HitNormal, StartTrace, EndTrace, X, Y, Z;
 	local vector DrawOffsetLoc;
 	local vector LiftLead, LiftHitLoc, LiftHitNormal;
+	local vector Start2, Hit2, Normal2, CmpStart;
 	local bool bLiftHit;
-	local Actor Other;
+	local Actor Other, Other2;
 	local Pawn PawnOwner;
 	local bbPlayer bbP;
 
@@ -392,6 +393,20 @@ function DeterministicTraceFire(rotator ShotRot, vector ShotLoc) {
 		}
 	}
 
+	// Our own spot was too far from the client's for the shot to leave from
+	// the client's: the players are tested on the client's line
+	// (bbPlayer.IGPlus_ShotLineStart).
+	CmpStart = StartTrace;
+	if (bbP != None && LiftLead == vect(0,0,0) && bbP.IGPlus_ShotLineStart(Start2)) {
+		Start2 += StartTrace - ShotLoc;
+		if (WImp != None && WImp.WeaponSettings.ShockBeamUseReducedHitbox)
+			Other2 = WImp.TraceShot(Hit2, Normal2, Start2 + IGPLUS_BEAM_RANGE * X, Start2, PawnOwner);
+		else
+			Other2 = PawnOwner.TraceShot(Hit2, Normal2, Start2 + IGPLUS_BEAM_RANGE * X, Start2);
+		Other = bbP.IGPlus_ShotLineResult(Other, Other2, StartTrace, EndTrace, Hit2, Normal2, HitLocation, HitNormal);
+		CmpStart = Start2;
+	}
+
 	if (Other == None) {
 		HitLocation = EndTrace;
 		HitNormal = -X;
@@ -400,7 +415,7 @@ function DeterministicTraceFire(rotator ShotRot, vector ShotLoc) {
 	// Against the shooter's own trace, before the damage.
 	if (bbP != None) {
 		bbP.IGPlus_SDNoteShot(Other, false, StartTrace, ShotRot, HitLocation, 0);
-		bbP.IGPlus_HitCompare(Other, false, StartTrace, X, HitLocation, self);
+		bbP.IGPlus_HitCompare(Other, false, CmpStart, X, HitLocation, self);
 	}
 
 	IGPlus_bDetShot = true;

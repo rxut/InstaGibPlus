@@ -363,7 +363,8 @@ function DeterministicTraceFire(rotator ShotRot, vector ShotLoc) {
 function TraceFireAt(rotator AimRot, vector BaseLoc, bool bUseAdjustAim) {
 	local vector HitLocation, HitNormal, StartTrace, EndTrace, X,Y,Z;
 	local vector LiftLead, LiftHitLoc, LiftHitNormal;
-	local actor Other;
+	local vector Start2, Hit2, Normal2, CmpStart;
+	local actor Other, Other2;
 	local Pawn PawnOwner;
 	local bbPlayer bbP;
 	local bool bHead, bLiftHit;
@@ -414,13 +415,26 @@ function TraceFireAt(rotator AimRot, vector BaseLoc, bool bUseAdjustAim) {
 			HitNormal = LiftHitNormal;
 		}
 	}
+	// A deterministic shot whose own spot was too far from the client's to
+	// leave from the client's: the players are tested on the client's line
+	// (bbPlayer.IGPlus_ShotLineStart).
+	CmpStart = StartTrace;
+	if (bUseAdjustAim == false && bbP != None && LiftLead == vect(0,0,0) && bbP.IGPlus_ShotLineStart(Start2)) {
+		Start2 += StartTrace - BaseLoc;
+		if (WImp.WeaponSettings.SniperUseReducedHitbox)
+			Other2 = WImp.TraceShot(Hit2, Normal2, Start2 + 100000 * X, Start2, PawnOwner);
+		else
+			Other2 = PawnOwner.TraceShot(Hit2, Normal2, Start2 + 100000 * X, Start2);
+		Other = bbP.IGPlus_ShotLineResult(Other, Other2, StartTrace, EndTrace, Hit2, Normal2, HitLocation, HitNormal);
+		CmpStart = Start2;
+	}
 	// A deterministic shot against the shooter's own trace, before the damage.
 	if (bUseAdjustAim == false && bbPlayer(PawnOwner) != None) {
 		if (Other == None)
 			HitLocation = EndTrace;
 		bHead = Pawn(Other) != None && CheckHeadShot(Pawn(Other), HitLocation, X);
 		bbPlayer(PawnOwner).IGPlus_SDNoteShot(Other, bHead, StartTrace, AdjustedAim, HitLocation, 1);
-		bbPlayer(PawnOwner).IGPlus_HitCompare(Other, bHead, StartTrace, X, HitLocation, self);
+		bbPlayer(PawnOwner).IGPlus_HitCompare(Other, bHead, CmpStart, X, HitLocation, self);
 	}
 	ProcessTraceHit(Other, HitLocation, HitNormal, X,Y,Z);
 }
