@@ -1096,6 +1096,12 @@ var bool IGPlus_bPRTRulePlaced;
 // Client, on another player's pawn: where our last frame drew them, and which frame that was (PreRender).
 var vector IGPlus_ShownLoc;
 var int IGPlus_ShownFrame;
+// Client, on another player's pawn: how far from that spot our last trace tested them (IGPlus_PRTPicturePlace).
+var vector IGPlus_PRTSentShift;
+// Tick Interpolation: the older of the two updates that frame drew them between (IGPlus_TI_PaceA, -1 if
+// none), its tick, and the part of the way to the newer one (IGPlus_TI_PaceAlpha).
+var int IGPlus_ShownPaceA, IGPlus_ShownPaceTick;
+var float IGPlus_ShownPaceAlpha;
 // Client, on another player's pawn: that frame drew them (they were not hidden then).
 var bool IGPlus_bShownVisible;
 // Client, on another player's pawn: the last frame drew them held still, and where (IGPlus_ApplyWarpFix).
@@ -4689,7 +4695,7 @@ static function int IGPlus_PRTPack(int Tick, float Age) {
 	return (Tick & 0x7FFF) | 0x8000 | (Clamp(int((Age + IGPLUS_PRT_AGE_BIAS) * 10000.0 + 0.5), 0, 0x7FFF) << 16);
 }
 // Tick Interpolation: the tick position the screen drew at. 11 bits of the
-// tick number, 8 bits of the way to the next tick, and the top bit as mark.
+// tick number, 6 bits of the way to the next tick, and the top bit as mark.
 // Span, bits 11 to 14: the two updates the player was drawn between
 // (IGPlus_TI_SpanAt). A client reads a player's update once per frame, so two
 // updates in one frame, or a lost packet, leave a tick out of the updates it
@@ -4721,6 +4727,16 @@ static function int IGPlus_TI_Pack(float R, optional bool bPast, optional bool b
 	else
 		D = D | (Clamp(int(Delay * 2.0 + 0.5), 0, 31) << 26);
 	return D;
+}
+// The tick position as IGPlus_TI_Pack sends it: the server reads it in 64ths
+// of a tick (IGPlus_TI_Unpack).
+static function float IGPlus_TI_Sent(float R) {
+	local int T;
+
+	if (R < 0.0)
+		R = 0.0;
+	T = int(R);
+	return float(T) + float(Clamp(int((R - float(T)) * 64.0 + 0.5), 0, 63)) / 64.0;
 }
 // The server's reading of the delay, in ticks.
 static function float IGPlus_TI_UnpackDelay(int Data) {
@@ -9456,7 +9472,19 @@ simulated function bool IGPlus_PRTRuleSpot(float ShownTime, int ShownTick, bool 
 // Client, on another player's pawn: stand it where our frame number Frame
 // drew it, for our own trace (Location Offset Fix off). A player held still
 // by Adaptive Buffering was drawn at the held spot, so that is covered.
-simulated function IGPlus_PRTPicturePlace(int Frame, float Lead) {
+// TickLen above 0: Tick Interpolation. The shot's report carries the tick
+// position they were drawn at in 64ths of a tick (IGPlus_TI_Pack), so the
+// server stands them up to a 128th of a tick of their movement from the drawn
+// spot, 0.02 units at running speed. Tested at the drawn spot, a shot that
+// grazed them by less than that hit on our screen and missed on the server,
+// or the other way round. So we test them where the server will: between
+// the same two updates, at the part of the way the report gives. Worked out
+// here, once a shot, and not in every frame. A player carried on past their
+// newest update is tested where they were drawn.
+simulated function IGPlus_PRTPicturePlace(int Frame, float Lead, optional float TickLen) {
+	local vector Spot;
+	local int A, B;
+
 	IGPlus_bPRTRulePlaced = false;
 	IGPlus_bPRTRuleDbgValid = false;
 	IGPlus_bPRTRuleDbgPrev = false;
@@ -9465,14 +9493,25 @@ simulated function IGPlus_PRTPicturePlace(int Frame, float Lead) {
 	if (IGPlus_ShownFrame != Frame || bHidden || IGPlus_bShownVisible == false)
 		return;
 	IGPlus_PRTRuleSavedLoc = Location;
-	IGPlus_PRTRuleDbgLoc = IGPlus_ShownLoc;
+	Spot = IGPlus_ShownLoc;
+	if (TickLen > 0.0 && IGPlus_ShownPaceA >= 0) {
+		A = IGPlus_ShownPaceA;
+		B = (A + 1) & 31;
+		// (Still the two updates of that frame: a respawn starts the list anew.)
+		if (IGPlus_TI_Tick[A] == IGPlus_ShownPaceTick && IGPlus_TI_Tick[B] > IGPlus_TI_Tick[A]
+				&& IGPlus_TI_IsJump(IGPlus_TI_Loc[A], IGPlus_TI_Loc[B], IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A], TickLen) == false)
+			Spot += (IGPlus_TI_Loc[B] - IGPlus_TI_Loc[A])
+				* ((IGPlus_TI_Sent(IGPlus_ShownR) - float(IGPlus_TI_Tick[A])) / float(IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A]) - IGPlus_ShownPaceAlpha);
+	}
+	IGPlus_PRTSentShift = Spot - IGPlus_ShownLoc;
+	IGPlus_PRTRuleDbgLoc = Spot;
 	IGPlus_PRTRuleDbgVel = Velocity;
 	IGPlus_PRTRuleDbgAge = 0.0;
 	IGPlus_PRTRuleDbgLead = Lead;
 	IGPlus_PRTRuleDbgLag = 0;
 	IGPlus_bPRTRuleDbgValid = true;
 	bCollideWorld = false;
-	SetLocation(IGPlus_ShownLoc);
+	SetLocation(Spot);
 	bCollideWorld = true;
 	IGPlus_bPRTRulePlaced = true;
 }
@@ -9582,7 +9621,8 @@ function IGPlus_PRTRuleAll(bool bPlace, optional bool bPicture) {
 		if (bPlace == false)
 			P.IGPlus_PRTRuleUndo();
 		else if (bPicture)
-			P.IGPlus_PRTPicturePlace(IGPlus_FrameCount - 1, IGPlus_PRTShownLead * float(int(IGPlus_EnableTickInterp == false)));
+			P.IGPlus_PRTPicturePlace(IGPlus_FrameCount - 1, IGPlus_PRTShownLead * float(int(IGPlus_EnableTickInterp == false)),
+				IGPlus_TI_TickLen * float(int(IGPlus_EnableTickInterp)));
 		else
 			P.IGPlus_PRTRulePlace(IGPlus_PRTShownTime, IGPlus_PRTShownTick,
 				IGPlus_EnableWarpFix, IGPlus_WarpFixDelay, Lag);
@@ -9693,6 +9733,8 @@ function IGPlus_ClientShotTraceDebug(Actor Other, Actor Drawn, bool bRule, vecto
 	S = S@"shownAge="$IGPlus_Fmt1(1000.0 * IGPlus_PRTShownAge)@"shownTick="$(IGPlus_PRTShownTick & 0x7FFF);
 	// Tick Interpolation: the tick position that player was drawn at, whether
 	// that was past their newest update, that update's tick, and their delay.
+	if (IGPlus_EnableTickInterp && bPicture && Best.IGPlus_bPRTRuleDbgValid)
+		S = S@"sentShift="$VSize(Best.IGPlus_PRTSentShift)@"drawnHit="$(IGPlus_LineCylinderGap(StartTrace, Dir, Best.IGPlus_ShownLoc, Best.CollisionRadius, Best.CollisionHeight) == 0.0);
 	if (IGPlus_EnableTickInterp)
 		S = S@"shownR="$IGPlus_TI_Str(Best.IGPlus_ShownR, IGPlus_TI_TickBase)@"past="$Best.IGPlus_bShownPast@"all="$(Best.IGPlus_bShownPast && (Best.IGPlus_ShownSpan & IGPLUS_TI_SPAN_ALL) != 0)@"ease="$IGPlus_TI_SpanEase(Best.IGPlus_ShownSpan, Best.IGPlus_bShownPast)@"held="$Best.IGPlus_bShownHeld@"duck="$Best.IGPlus_ShownDuck
 			@"ticks="$(IGPlus_TI_TickBase + IGPlus_TI_SpanFirst(int(Best.IGPlus_ShownR), Best.IGPlus_ShownSpan, Best.IGPlus_bShownPast))$"-"$(IGPlus_TI_TickBase + IGPlus_TI_SpanAfter(int(Best.IGPlus_ShownR), Best.IGPlus_ShownSpan))
@@ -17022,6 +17064,10 @@ event PreRender( canvas zzCanvas )
 				bbPlayer(zzPRI.Owner).IGPlus_ShownFrame = IGPlus_FrameCount;
 				bbPlayer(zzPRI.Owner).IGPlus_bShownVisible = zzPRI.Owner.bHidden == false;
 				bbPlayer(zzPRI.Owner).IGPlus_ShownR = bbPlayer(zzPRI.Owner).IGPlus_TI_DrawnR;
+				bbPlayer(zzPRI.Owner).IGPlus_ShownPaceA = bbPlayer(zzPRI.Owner).IGPlus_TI_PaceA;
+				bbPlayer(zzPRI.Owner).IGPlus_ShownPaceAlpha = bbPlayer(zzPRI.Owner).IGPlus_TI_PaceAlpha;
+				if (bbPlayer(zzPRI.Owner).IGPlus_TI_PaceA >= 0)
+					bbPlayer(zzPRI.Owner).IGPlus_ShownPaceTick = bbPlayer(zzPRI.Owner).IGPlus_TI_Tick[bbPlayer(zzPRI.Owner).IGPlus_TI_PaceA];
 				bbPlayer(zzPRI.Owner).IGPlus_bShownPast = bbPlayer(zzPRI.Owner).IGPlus_TI_bDrawnPast;
 				bbPlayer(zzPRI.Owner).IGPlus_ShownSpan = bbPlayer(zzPRI.Owner).IGPlus_TI_DrawnSpan;
 				bbPlayer(zzPRI.Owner).IGPlus_bShownHeld = bbPlayer(zzPRI.Owner).IGPlus_TI_bDrawnHeld;
@@ -17553,6 +17599,7 @@ simulated function IGPlus_TI_Rebase() {
 			P.IGPlus_TI_Tick[i] -= Shift;
 		P.IGPlus_TI_DrawnR -= float(Shift);
 		P.IGPlus_ShownR -= float(Shift);
+		P.IGPlus_ShownPaceTick -= Shift;
 		if (P.IGPlus_TI_Over > 0.0)
 			P.IGPlus_TI_OverTick -= Shift;
 		P.IGPlus_TI_EaseTa -= Shift;

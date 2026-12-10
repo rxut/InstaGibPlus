@@ -705,6 +705,13 @@ function TestTickInterp() {
 	LogTestResult(Abs(class'bbPlayer'.static.IGPlus_TI_Unpack(P, 2050) - 2046.25) < 0.005
 		&& class'bbPlayer'.static.IGPlus_TI_UnpackSpan(P) == 0,
 		"TickInterp_a_report_from_before_the_tick_count_wraps_is_read_right");
+	// Our own trace tests a player at the tick position the server reads from the report: 64ths, and never the next tick.
+	LogTestResult(class'bbPlayer'.static.IGPlus_TI_Sent(500.3) == class'bbPlayer'.static.IGPlus_TI_Unpack(class'bbPlayer'.static.IGPlus_TI_Pack(500.3), 501)
+		&& class'bbPlayer'.static.IGPlus_TI_Sent(500.3) == 500.296875
+		&& class'bbPlayer'.static.IGPlus_TI_Sent(500.999) == class'bbPlayer'.static.IGPlus_TI_Unpack(class'bbPlayer'.static.IGPlus_TI_Pack(500.999), 501)
+		&& class'bbPlayer'.static.IGPlus_TI_Sent(500.999) == 500.984375
+		&& class'bbPlayer'.static.IGPlus_TI_Sent(500.0) == 500.0,
+		"TickInterp_own_trace_reads_the_tick_position_as_the_server_does");
 	// A shot leaves from the client's own spot while that is no further from
 	// ours than the movement code lets it be (the square of the gap up to 3).
 	LogTestResult(class'bbPlayer'.static.IGPlus_ShotOriginIsNear(0.0) && class'bbPlayer'.static.IGPlus_ShotOriginIsNear(1.7)
