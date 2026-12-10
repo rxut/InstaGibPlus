@@ -860,6 +860,8 @@ function TraceFireAt(float Accuracy, rotator AimRot, vector AimLoc, vector DrawO
 	local vector OwnBallLoc;
 	local float BeamDist;
 	local vector RecHit;
+	local vector Start2, Hit2, Normal2, CmpStart;
+	local Actor Other2;
 
 	PawnOwner = Pawn(Owner);
 	if (PawnOwner == none)
@@ -934,6 +936,20 @@ function TraceFireAt(float Accuracy, rotator AimRot, vector AimLoc, vector DrawO
 		Other = WImp.TraceShot(HitLocation, HitNormal, EndTrace, StartTrace, PawnOwner);
 	else
 		Other = PawnOwner.TraceShot(HitLocation,HitNormal,EndTrace,StartTrace);
+	// A deterministic beam whose own spot was too far from the client's to
+	// leave from the client's: the players are tested on the client's line
+	// (bbPlayer.IGPlus_ShotLineStart). Our own balls stay out of this trace
+	// too, and are tested below as before.
+	CmpStart = StartTrace;
+	if (bbP != None && IsDetActive() && LiftLead == vect(0,0,0) && bbP.IGPlus_ShotLineStart(Start2)) {
+		Start2 += StartTrace - AimLoc;
+		if (WImp.WeaponSettings.ShockBeamUseReducedHitbox)
+			Other2 = WImp.TraceShot(Hit2, Normal2, Start2 + (EndTrace - StartTrace), Start2, PawnOwner);
+		else
+			Other2 = PawnOwner.TraceShot(Hit2, Normal2, Start2 + (EndTrace - StartTrace), Start2);
+		Other = bbP.IGPlus_ShotLineResult(Other, Other2, StartTrace, EndTrace, Hit2, Normal2, HitLocation, HitNormal);
+		CmpStart = Start2;
+	}
 	if (bbP != None)
 		bbP.IGPlus_OwnBallVerdict = 0; // about this beam's trace only
 	if (LiftLead != vect(0,0,0)) {
@@ -993,7 +1009,7 @@ function TraceFireAt(float Accuracy, rotator AimRot, vector AimLoc, vector DrawO
 		if (Other == None)
 			RecHit = EndTrace;
 		bbP.IGPlus_SDNoteShot(Other, false, StartTrace, AdjustedAim, RecHit, 0);
-		bbP.IGPlus_HitCompare(Other, false, StartTrace, vector(AdjustedAim), RecHit);
+		bbP.IGPlus_HitCompare(Other, false, CmpStart, vector(AdjustedAim), RecHit);
 	}
 
 	PendingSmokeLocation = SmokeLocation;

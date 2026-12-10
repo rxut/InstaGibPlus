@@ -4275,9 +4275,9 @@ static function bool IGPlus_ShotLineGap(float Gap) {
 	return Gap >= 0.0 && Gap * Gap > 3.0 && Gap <= IGPLUS_SHOT_LINE_MAX;
 }
 
-// Server, rifle and sniper: we fire from our own spot because the client's
-// was too far off (a body it ran into here and not on its screen, a
-// correction on its way). The same aim from our spot runs beside the line
+// Server, rifle, sniper and shock beam: we fire from our own spot because
+// the client's was too far off (a body it ran into here and not on its
+// screen, a correction on its way). The same aim from our spot runs beside the line
 // the shooter's screen had, by up to the gap: a hit there can miss here, and
 // a miss there can hit here. So the players are tested on the client's own
 // line. True with the spot that line starts from (the eye height is the
@@ -4314,7 +4314,14 @@ function Actor IGPlus_ShotLineResult(Actor Other, Actor Other2, vector Eye, vect
 		return Other;
 	IGPlus_ShotOriginFrom = 4;
 	ClientDebugMessage("Shot line (server): the server's line crossed a player, our screen's did not,"@IGPlus_ShotOriginGap@"uu apart");
-	return Trace(HitLocation, HitNormal, EndTrace, Eye, false);
+	Other = Trace(Hit2, Normal2, EndTrace, Eye, false);
+	HitLocation = EndTrace;
+	HitNormal = Normal(Eye - EndTrace);
+	if (Other != None) {
+		HitLocation = Hit2;
+		HitNormal = Normal2;
+	}
+	return Other;
 }
 
 // Server: in the air, and a moving lift under us carried us along before the
