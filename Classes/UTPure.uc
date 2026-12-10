@@ -784,6 +784,10 @@ function CompensateFor(int Ping, optional Pawn Instigator, optional bool bHitsca
 		&& bbPlayer(Instigator).GetWeaponSettings().bEnablePingCompensation) {
 		PRT = bbPlayer(Instigator);
 		PRTCount = PRT;
+		// The second trace of a shot tested on the client's line: the same
+		// rewind, and its line cost the shot's Hit check line its place.
+		if (PRT.IGPlus_bShotLineTrace)
+			bQuiet = true;
 		// (Not on every trace: a line each tick filled the shooter's connection.
 		// The traces in between are counted for the next line, bbPlayer.IGPlus_PRTDebugDue.)
 		if (PRT.bDrawDebugData && bQuiet == false && PRT.IGPlus_PRTDebugDue())

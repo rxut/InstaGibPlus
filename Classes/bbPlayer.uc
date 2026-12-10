@@ -519,6 +519,8 @@ var int IGPlus_ShotOriginFrom;
 // that is known to within a unit (IGPlus_PSAShotOrigin).
 var vector IGPlus_ShotClientStart;
 var bool IGPlus_bShotClientStart;
+var bool IGPlus_bShotLineTrace;     // server: the trace now running is the one on the client's line (no rewind debug line of its own)
+var bool IGPlus_bShotLineTested;    // server: this shot's players were tested on the client's line
 const IGPLUS_SHOT_LINE_MAX = 50.0; // furthest the client's spot may be from ours for its line to count, units
 // Server: the lift we stood on last, when and where on it. For the shot being
 // run: the lift its client fired from when we do not stand on it
@@ -4178,6 +4180,7 @@ function vector IGPlus_PSAShotOrigin(IGPlus_ServerMove SM, float PrevTS, int Mer
 	IGPlus_ShotOriginGap = -1.0;
 	IGPlus_ShotOriginFrom = 0;
 	IGPlus_bShotClientStart = false;
+	IGPlus_bShotLineTested = false;
 	IGPlus_ShotLift = None;
 	IGPlus_bShotLead = false;
 	if (MergeCount != 0)
@@ -4304,6 +4307,8 @@ function bool IGPlus_ShotLineStart(out vector Start) {
 	if (IGPlus_bShotClientStart == false || IGPlus_ShotOriginFrom != 0 || IGPlus_ShotLineGap(IGPlus_ShotOriginGap) == false)
 		return false;
 	Start = IGPlus_ShotClientStart;
+	IGPlus_bShotLineTrace = true;
+	IGPlus_bShotLineTested = true;
 	return true;
 }
 
@@ -4316,6 +4321,7 @@ function bool IGPlus_ShotLineStart(out vector Start) {
 // shooter's screen had the beam beside them), and the beam ends where our
 // line meets the level.
 function Actor IGPlus_ShotLineResult(Actor Other, Actor Other2, vector Eye, vector EndTrace, vector Hit2, vector Normal2, out vector HitLocation, out vector HitNormal) {
+	IGPlus_bShotLineTrace = false;
 	if (Pawn(Other2) != None) {
 		if (IGPlus_PSAClear(Eye, Hit2)) {
 			IGPlus_ShotOriginFrom = 4;
@@ -9028,6 +9034,7 @@ function IGPlus_RunShotCopy(IGPlus_ServerMove SM) {
 	IGPlus_ShotOriginGap = -1.0;
 	IGPlus_ShotOriginFrom = 0;
 	IGPlus_bShotClientStart = false;
+	IGPlus_bShotLineTested = false;
 	IGPlus_ShotLift = None;
 	IGPlus_bShotLead = false;
 	IGPlus_DetProcessStep(W, SM.ShotCopyTS, View, Location, true, false, false, false, true,
@@ -10388,6 +10395,8 @@ function IGPlus_HitCompare(Actor Other, bool bHead, vector Start, vector Dir, ve
 			S = S@"origin=lift";
 		else if (IGPlus_ShotOriginFrom == 4)
 			S = S@"origin=server line=client";
+		else if (IGPlus_bShotLineTested)
+			S = S@"origin=server line=tested";
 		else
 			S = S@"origin=server";
 	}
