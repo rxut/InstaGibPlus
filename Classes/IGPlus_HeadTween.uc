@@ -11,6 +11,7 @@ const MinBlendLeft = 0.03;
 
 var vector Cur;		// head middle as drawn now
 var bool bCur;		// whether Cur is known
+var bool bNoPose;	// set by the caller: nothing reads Cur now, so the pose is not looked up (56 names to search, every tick)
 
 var name LastSeq;
 var float LastFrame;
@@ -23,7 +24,7 @@ function Update(name Seq, float Frame)
 	local name NowDrawn;
 	local bool bKnown, bBegins, bStandStill;
 
-	bKnown = class'IGPlus_HeadHitbox'.static.DataCenter(Seq, Frame, Pose);
+	bKnown = bNoPose == false && class'IGPlus_HeadHitbox'.static.DataCenter(Seq, Frame, Pose);
 
 	if (Frame < 0)
 	{

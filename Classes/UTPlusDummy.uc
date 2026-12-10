@@ -145,6 +145,8 @@ event Tick(float DeltaTime) {
 		if (bbPlayer(Actual) != None)
 			bbPlayer(Actual).IGPlus_HeadTween = HeadTween;
 	}
+	// (The pose is only read by the animation adaptive head hitbox.)
+	HeadTween.bNoPose = WImp == None || WImp.WSettingsRepl == None || WImp.WSettingsRepl.bEnableAnimationAdaptiveHeadHitbox == false;
 	HeadTween.Update(Actual.AnimSequence, Actual.AnimFrame);
 
     PP = PlayerPawn(Actual);

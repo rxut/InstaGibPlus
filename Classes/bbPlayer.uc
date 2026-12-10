@@ -1102,6 +1102,12 @@ var vector IGPlus_PRTSentShift;
 // none), its tick, and the part of the way to the newer one (IGPlus_TI_PaceAlpha).
 var int IGPlus_ShownPaceA, IGPlus_ShownPaceTick;
 var float IGPlus_ShownPaceAlpha;
+var float IGPlus_SmoothMaskedCheckAt; // client: when the SmoothMaskedTextures setting is read next
+var byte IGPlus_LOFAvail;             // IGPlus_LOFAvailable for this game: 0 not asked yet, 1 yes, 2 no
+// Client, on another player's pawn: the forced look our last full pass gave them (ApplyForcedSkins).
+var int IGPlus_FSKey;
+var Mesh IGPlus_FSMesh;
+var Texture IGPlus_FSSkins[8];
 // Client, on another player's pawn: that frame drew them (they were not hidden then).
 var bool IGPlus_bShownVisible;
 // Client, on another player's pawn: the last frame drew them held still, and where (IGPlus_ApplyWarpFix).
@@ -14688,7 +14694,9 @@ event ServerTick(float DeltaTime) {
 	}
 	IGPlus_ProcessRemoteMovement();
 	xxRememberPosition();
-	IGPlus_SDServerRecord(DeltaTime);
+	// (Only a server demo reads what this works out.)
+	if (zzUTPure != None && zzUTPure.IGPlus_DemoRecSpec != None)
+		IGPlus_SDServerRecord(DeltaTime);
 	IGPlus_SDCheckPickups();
 	if (IGPlus_WarpFixUpdate && IGPlus_EnableWarpFix) {
 		IGPlus_WarpFixData.OldLocation = Location;
@@ -16478,10 +16486,14 @@ function xxPlayerTickEvents(float DeltaTime)
 
 	if (Level.NetMode == NM_Client)
 	{
-		if (ConsoleCommand("get ini:engine.engine.gamerenderdevice SmoothMaskedTextures") ~= "true") {
-			// SmoothMaskedTextures makes certain textures see-through
-			// --> force it off
-			ConsoleCommand("set ini:engine.engine.gamerenderdevice SmoothMaskedTextures False");
+		// (Twice a second: reading the setting every frame cost about 20 microseconds a frame.)
+		if (CurrentTime >= IGPlus_SmoothMaskedCheckAt || CurrentTime < IGPlus_SmoothMaskedCheckAt - 1.0) {
+			IGPlus_SmoothMaskedCheckAt = CurrentTime + 0.5;
+			if (ConsoleCommand("get ini:engine.engine.gamerenderdevice SmoothMaskedTextures") ~= "true") {
+				// SmoothMaskedTextures makes certain textures see-through
+				// --> force it off
+				ConsoleCommand("set ini:engine.engine.gamerenderdevice SmoothMaskedTextures False");
+			}
 		}
 
 		if (Player.CurrentNetSpeed != 0 && CurrentTime - zzLastStuffUpdate > 500.0/Player.CurrentNetSpeed)
@@ -16894,7 +16906,8 @@ simulated function IGPlus_DemoRealCorpse(Carcass C) {
 }
 
 function ApplyForcedSkins(PlayerReplicationInfo PRI) {
-	local int Skin;
+	local int Skin, C, Key, i;
+	local bbPlayer P;
 
 	/**
 	 * @Author: spect
@@ -16905,13 +16918,48 @@ function ApplyForcedSkins(PlayerReplicationInfo PRI) {
 	// udemo calls the recorder's PreRender during playback, so this runs there too
 	if (zzbForceModels && IGPlus_ShowRealModelsInDemo() == false) {
 		Skin = GetForcedSkinForPlayer(PRI);
-		SetForcedMesh(PRI, Skin);
-		SetForcedSkin(PRI.Owner, Skin, GameReplicationInfo.bTeamGame, GetForcedSkinColor(PRI, Skin));
+		C = GetForcedSkinColor(PRI, Skin);
 		if (Settings.TeamColor >= 0 || Settings.EnemyColor >= 0)
 			IGPlus_bSkinColorSet = true;
+		// This runs for every player in every frame, because the server
+		// sends a player's own look again whenever it likes. Finding the
+		// model and the textures by name cost about 14 microseconds a player
+		// a frame. So the look the last full pass gave them is kept, and
+		// while they still wear it and nothing it was chosen from has
+		// changed, there is nothing to do.
+		P = bbPlayer(PRI.Owner);
+		if (P != none && P.IGPlus_NF_bMesh == false) {
+			Key = 0x40000000 | (Skin & 0xFFFF) | ((C & 7) << 16);
+			if (GameReplicationInfo.bTeamGame)
+				Key = Key | 0x80000;
+			if (PRI.bIsFemale)
+				Key = Key | 0x100000;
+			if (IGPlus_bSkinColorSet)
+				Key = Key | 0x200000;
+			if (P.IGPlus_FSKey == Key && P.Mesh == P.IGPlus_FSMesh) {
+				for (i = 0; i < arraycount(P.IGPlus_FSSkins); ++i)
+					if (P.MultiSkins[i] != P.IGPlus_FSSkins[i])
+						break;
+				if (i == arraycount(P.IGPlus_FSSkins))
+					return;
+			}
+		}
+		SetForcedMesh(PRI, Skin);
+		SetForcedSkin(PRI.Owner, Skin, GameReplicationInfo.bTeamGame, C);
 		if (IGPlus_bSkinColorSet && GameReplicationInfo.bTeamGame && (Skin < 0 || Skin > 17))
-			IGPlus_RecolorOwnSkin(PRI.Owner, GetForcedSkinColor(PRI, Skin));
+			IGPlus_RecolorOwnSkin(PRI.Owner, C);
+		// (Not while a transition frame's model is on them: the forced one is put back after the frame.)
+		if (P != none) {
+			P.IGPlus_FSKey = 0;
+			if (P.IGPlus_NF_bMesh == false) {
+				P.IGPlus_FSKey = Key;
+				P.IGPlus_FSMesh = P.Mesh;
+				for (i = 0; i < arraycount(P.IGPlus_FSSkins); ++i)
+					P.IGPlus_FSSkins[i] = P.MultiSkins[i];
+			}
+		}
 	} else if (bbPlayer(PRI.Owner) != none && IGPlus_ShowRealModelsInDemo()) {
+		bbPlayer(PRI.Owner).IGPlus_FSKey = 0;
 		bbPlayer(PRI.Owner).IGPlus_DemoRestoreRealModel();
 	}
 }
@@ -17444,6 +17492,8 @@ function IGPlus_LocationOffsetFix_AfterAll(float DeltaTime) {
 			// The head through tweens, from the animation as this frame draws it.
 			if (P.IGPlus_HeadTween == none)
 				P.IGPlus_HeadTween = new class'IGPlus_HeadTween';
+			// (The pose is only read by the animation adaptive head hitbox.)
+			P.IGPlus_HeadTween.bNoPose = GetWeaponSettings() == none || GetWeaponSettings().bEnableAnimationAdaptiveHeadHitbox == false;
 			if (P.IGPlus_NF_bHead)
 				P.IGPlus_HeadTween.Update(P.IGPlus_NF_HeadSeq, P.IGPlus_NF_HeadFrame);
 			else
@@ -19456,7 +19506,17 @@ function IGPlus_LocationOffsetFix_TickBefore() {
 // only draws the others later than the server has them, so the setting is
 // ignored there and the menu hides it.
 simulated function bool IGPlus_LOFActive() {
-	return Settings != None && Settings.bEnableLocationOffsetFix && IGPlus_LOFAvailable(self);
+	if (Settings == None || Settings.bEnableLocationOffsetFix == false)
+		return false;
+	// The engine does not change while we run: asked once (about 20
+	// microseconds a call, and this runs several times a frame).
+	if (IGPlus_LOFAvail == 0) {
+		if (IGPlus_LOFAvailable(self))
+			IGPlus_LOFAvail = 1;
+		else
+			IGPlus_LOFAvail = 2;
+	}
+	return IGPlus_LOFAvail == 1;
 }
 
 static function bool IGPlus_LOFAvailable(Actor A) {
