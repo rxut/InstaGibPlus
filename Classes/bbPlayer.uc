@@ -447,6 +447,7 @@ var vector IGPlus_CameraCorrectionApplied; // part of it used this frame, after 
 var vector IGPlus_CameraOffsetDrawn;       // the same, kept until the next frame's view (Push-Safe Aim)
 var vector IGPlus_LiftExitCamOffset;        // camera lag after leaving a moving lift (always eased)
 var vector IGPlus_PushCamOffset;            // camera lag after a push our client couldn't predict (always eased)
+var bool IGPlus_CAPDodging;                // client: the server was in a dodge at the last correction
 var bool IGPlus_CAPPushed;                  // client: a correction since the last replay says a push made it
 var float IGPlus_PushEaseTS;                // server: move time of the last push the client couldn't predict
 // Own boarding (client): a moving lift we do not ride is moved, for the length of
@@ -3489,6 +3490,7 @@ simulated function xxPureCAP(float TimeStamp, name newState, int MiscData, vecto
 	// The server pushed us lately and we couldn't know (IGPlus_SendCAP).
 	if ((MiscData & IGPLUS_CAP_PUSHED) != 0)
 		IGPlus_CAPPushed = true;
+	IGPlus_CAPDodging = (MiscData & IGPLUS_CAP_DODGING) != 0;
 	if ( VSize(IGPlus_AdjustLocationOffset) > 0 )
 	{
 		IGPlus_AdjustLocationAlpha = 0;
@@ -3576,7 +3578,6 @@ function IGPlus_ClientReplayMove(IGPlus_SavedMove M) {
 
 	SetRotation(M.Rotation);
 	ViewRotation = M.IGPlus_SavedViewRotation;
-	bDodging = M.SavedDodging;
 
 	if (M.bIGPlusTloc)
 		IGPlus_ReplayTranslocate(M.IGPlusTlocDest);
@@ -3740,6 +3741,7 @@ const IGPLUS_PUSH_EASE = 0.1;           // seconds until ~95% of it is gone
 const IGPLUS_PUSH_EASE_MAX = 150.0;     // a larger jump snaps
 const IGPLUS_PUSH_EASE_WINDOW = 0.5;    // move time after the push its corrections are marked
 const IGPLUS_CAP_PUSHED = 64;           // the mark, a bit of the correction's MiscData
+const IGPLUS_CAP_DODGING = 128;         // the server is in a dodge, another bit of it
 
 // The jump a push's correction makes (plus what is still easing from one
 // before) goes on the camera when it is an ordinary move: not a teleport or
@@ -4490,6 +4492,10 @@ function ClientUpdatePosition()
 	IGPlus_ReplayLaunchA = None;
 
 	if (zzbFakeUpdate == false) {
+		// The replay starts from the server's own dodge state and its dodges
+		// and landings carry it on. Our saved guess is wrong when the server
+		// refused a dodge we made, or landed on another move than we did.
+		bDodging = IGPlus_CAPDodging;
 		CurrentMove = IGPlus_SavedMove(SavedMoves);
 		while (CurrentMove != none) {
 			IGPlus_ClientReplayMove(CurrentMove);
@@ -7964,6 +7970,8 @@ function IGPlus_SendCAP() {
 	// correction makes is eased on its camera (ClientUpdatePosition).
 	if (IGPlus_PushEaseTS > 0.0 && CurrentTimeStamp - IGPlus_PushEaseTS < IGPLUS_PUSH_EASE_WINDOW)
 		CAPMiscData = CAPMiscData | IGPLUS_CAP_PUSHED;
+	if (bDodging)
+		CAPMiscData = CAPMiscData | IGPLUS_CAP_DODGING;
 
 	if (GetStateName() == 'PlayerWalking') {
 		if (Physics == PHYS_Walking) {
