@@ -1280,6 +1280,8 @@ function ModifyPlayer(Pawn Other)
 	AssignFixedSkinIndex(Other);
 	Other.SetCollisionSize(Other.default.CollisionRadius * Settings.PlayerScale, Other.default.CollisionHeight * Settings.PlayerScale);
 	Other.DrawScale = Other.default.DrawScale * Settings.PlayerScale;
+	if (bbPlayer(Other) != None)
+		bbPlayer(Other).IGPlus_SettleSpawn();
 
 	Super.ModifyPlayer(Other);
 }

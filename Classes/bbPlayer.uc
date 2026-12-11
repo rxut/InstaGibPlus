@@ -2762,6 +2762,59 @@ function bool AddInventory(Inventory NewItem) {
 	return true;
 }
 
+// A player spawned above the floor stands on it at once, as in the base game,
+// where the first move after a respawn covers the whole death freeze and the
+// fall ends inside it. The fall runs here without touching other actors and
+// without a landing sound, animation or damage. A floor within a step is left to
+// the first move. So are a lift or another player under the start, water, and any
+// fall that does not end on the floor straight below within a second.
+function IGPlus_SettleSpawn() {
+	local vector Start, HL, HN;
+	local EPhysics OldPhysics;
+	local bool bOldActors, bOldBlockActors, bOldBlockPlayers, bOldUpdating;
+	local Actor A;
+	local Pawn P;
+	local int i;
+
+	if (Region.Zone.bWaterZone)
+		return;
+	Start = Location;
+	if (FastTrace(Start - vect(0,0,1) * (CollisionHeight + MaxStepHeight + 2.0), Start) == false)
+		return;
+	A = Trace(HL, HN, Start - vect(0,0,600), Start, true);
+	if (A != Level)
+		return;
+	for (P = Level.PawnList; P != None; P = P.NextPawn)
+		if (P != self && P.bCollideActors && P.Location.Z < Start.Z && P.Location.Z > HL.Z - P.CollisionHeight
+			&& VSize((P.Location - Start) * vect(1,1,0)) < CollisionRadius + P.CollisionRadius)
+			return;
+
+	OldPhysics = Physics;
+	bOldActors = bCollideActors;
+	bOldBlockActors = bBlockActors;
+	bOldBlockPlayers = bBlockPlayers;
+	bOldUpdating = bUpdating;
+	SetCollision(false, false, false);
+	bUpdating = true;
+	Velocity = vect(0,0,0);
+	Acceleration = vect(0,0,0);
+	SetPhysics(PHYS_Falling);
+	for (i = 0; i < 10 && Physics == PHYS_Falling; i++)
+		AutonomousPhysics(0.1);
+	bUpdating = bOldUpdating;
+	Velocity = vect(0,0,0);
+	if (Physics == PHYS_Falling || Physics == PHYS_Swimming || Region.Zone.bWaterZone
+		|| Abs(Location.X - Start.X) > 1.0 || Abs(Location.Y - Start.Y) > 1.0) {
+		bCollideWorld = false;
+		SetLocation(Start);
+		bCollideWorld = true;
+		SetPhysics(OldPhysics);
+	} else {
+		SetPhysics(PHYS_Walking);
+	}
+	SetCollision(bOldActors, bOldBlockActors, bOldBlockPlayers);
+}
+
 function IGPlus_ClientReStart(EPhysics phys, vector NewLocation, rotator NewRotation, optional bool bNoEffect) {
 	ClientSetLocation(NewLocation, NewRotation);
 	ClientReStart();
