@@ -1312,6 +1312,8 @@ var float IGPlus_FlipFix_Lag, IGPlus_FlipFix_CatchTime;
 var bool IGPlus_FlipFix_bLogged;
 var bool IGPlus_SpawnPose_bWasHidden;   // another player's body was hidden (dead) when we looked last
 var float IGPlus_SpawnPose_ShownTime;   // when it was shown again
+var bool IGPlus_SpawnPose_bDrawn;       // we have drawn a pose of this life
+var bool IGPlus_SpawnPose_bUnseen;      // out of our sight at its first draw
 var int IGPlus_FlipFix_TurnSet;      // the turn into the landing (State 4): its set of frames and start
 var float IGPlus_FlipFix_TurnT0;
 // A blend drawn with transition frames (IGPlus_TransitionBegin): its target and
@@ -17627,7 +17629,9 @@ simulated event Tick(float DeltaTime) {
 	// A respawned player is drawn in their new animation at once. The engine
 	// blends into it from the pose it drew last, which is the one they died in:
 	// for a tenth of a second the body at the spawn lay in a dodge, a flip or a
-	// crouch. The base game does the same.
+	// crouch. The base game does the same. Only the standing animation is finished
+	// at once, or any blend while we cannot see them. A jump or run blend we see
+	// starts from one standing frame (IGPlus_FlipFix_Pose) and plays as the game has it.
 	if (Role == ROLE_SimulatedProxy && Level.NetMode == NM_Client) {
 		if (bHidden) {
 			IGPlus_SpawnPose_bWasHidden = true;
@@ -17635,9 +17639,12 @@ simulated event Tick(float DeltaTime) {
 			if (IGPlus_SpawnPose_bWasHidden) {
 				IGPlus_SpawnPose_bWasHidden = false;
 				IGPlus_SpawnPose_ShownTime = Level.TimeSeconds;
+				IGPlus_SpawnPose_bDrawn = false;
+				IGPlus_SpawnPose_bUnseen = false;
 			}
 			if (IGPlus_SpawnPose_ShownTime > 0.0 && Level.TimeSeconds - IGPlus_SpawnPose_ShownTime < 0.15
-				&& AnimFrame < 0.0 && IGPlus_TI_bAnimSwapped == false)
+				&& AnimFrame < 0.0 && IGPlus_TI_bAnimSwapped == false
+				&& (GetAnimGroup(AnimSequence) == 'Waiting' || IGPlus_SpawnPose_bUnseen))
 				AnimFrame = 0.0;
 		}
 	}
@@ -18242,6 +18249,27 @@ simulated function IGPlus_FlipFix_Pose(float Rate) {
 	if (bHidden || Model < 0) {
 		IGPlus_NF_bMerged = false;
 		IGPlus_NF_bOn = false;
+	}
+
+	// The first pose we draw of a respawned player's new life. A blend would start
+	// from the pose they died in, so the standing pose is drawn once, as played,
+	// and the game's blend goes on from it.
+	if (IGPlus_SpawnPose_bDrawn == false && bHidden == false && bDying == false && IGPlus_SpawnPose_ShownTime > 0.0) {
+		IGPlus_SpawnPose_bUnseen = IGPlus_FlipFix_Seen() == false;
+		if (IGPlus_SpawnPose_bUnseen == false) {
+			IGPlus_SpawnPose_bDrawn = true;
+			if (Frame < 0.0 && Level.TimeSeconds - IGPlus_SpawnPose_ShownTime < 0.15) {
+				if (Weapon == None || Weapon.Mass < 20)
+					Seq = 'Breath1';
+				else
+					Seq = 'Breath1L';
+				IGPlus_FlipFix_State = 0;
+				IGPlus_FlipFix_Flipped = 0.0;
+				IGPlus_FlipFix_Remember(Seq, 0.0, 0.0);
+				IGPlus_FlipFix_Draw(Seq, 0.0);
+				return;
+			}
+		}
 	}
 
 	if (IGPlus_FlipFix_State == 1) {
