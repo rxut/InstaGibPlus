@@ -18411,27 +18411,31 @@ simulated function IGPlus_FlipFix_Pose(float Rate) {
 				// the body turns on into the landing pose, mostly inside its collision cylinder.
 				if (IGPlus_FlipFix_FlipFrame < IGPlus_FlipFix_FlipRate * IGPLUS_FLIPFIX_TURN_BEFORE
 					&& IGPlus_FlipFix_TurnStart(Model, IGPlus_FlipFix_FlipFrame * IGPlus_TransitionFlipPart(Mesh.Name), IGPlus_FlipFix_TurnSet)) {
-					IGPlus_FlipFix_Note(Seq, Left, "turn", bStart);
+					IGPlus_FlipFix_Note(Seq, Left, "turn at="$IGPlus_Fmt1(100.0 * IGPlus_FlipFix_FlipFrame)$"%", bStart);
 					IGPlus_FlipFix_State = 4;
 					IGPlus_FlipFix_TurnT0 = Level.TimeSeconds;
 					IGPlus_FlipFix_TurnDraw(0.0, Seq, Frame, Model);
 					return;
 				}
-				IGPlus_FlipFix_Note(Seq, Left, "flip", bStart);
 				IGPlus_FlipFix_State = 1;
 				IGPlus_FlipFix_FlipSpeed = IGPlus_FlipFix_PlayOnSpeed(IGPlus_FlipFix_FlipRate, IGPlus_FlipFix_FlipFrame, FlipEnd, Left);
+				IGPlus_FlipFix_Note(Seq, Left, "flip at="$IGPlus_Fmt1(100.0 * IGPlus_FlipFix_FlipFrame)$"%"
+					@"speed="$IGPlus_Fmt1(IGPlus_FlipFix_FlipSpeed / IGPlus_FlipFix_FlipRate), bStart);
 				IGPlus_FlipFix_Remember('Flip', IGPlus_FlipFix_FlipFrame, 0.0);
 				IGPlus_FlipFix_Draw('Flip', IGPlus_FlipFix_FlipFrame);
 				return;
 			}
 			// Into view with an old turned-over pose: nobody saw it turn over.
 			if (Mode != 0 && IGPlus_FlipFix_Flipped > IGPLUS_FLIPFIX_MIN_FLIPPED) {
-				IGPlus_FlipFix_Note(Seq, Left, "instant", bStart);
-				IGPlus_FlipFix_Flipped = 0.0;
 				// An upright pose the blend started from (a side dodge's lean): drawn
 				// as played, and the game's blend goes on from it the next frame.
-				if (IGPlus_FlipFix_DrawFrom(Seq, Frame, FlipEnd))
+				if (IGPlus_FlipFix_DrawFrom(Seq, Frame, FlipEnd)) {
+					IGPlus_FlipFix_Note(Seq, Left, "instant drew="$IGPlus_FlipFix_Seq, bStart);
+					IGPlus_FlipFix_Flipped = 0.0;
 					return;
+				}
+				IGPlus_FlipFix_Note(Seq, Left, "instant drew="$Seq, bStart);
+				IGPlus_FlipFix_Flipped = 0.0;
 				IGPlus_FlipFix_Remember(Seq, Frame, IGPlus_FlipFix_BlendFirst);
 				IGPlus_FlipFix_Draw(Seq, 0.0);
 				return;
@@ -18448,8 +18452,10 @@ simulated function IGPlus_FlipFix_Pose(float Rate) {
 	// game's blend goes on from it: what a player who saw it all along sees.
 	if (IGPlus_FlipFix_bBlendUnseen && bStart == false && IGPlus_FlipFix_Setting() != 0 && IGPlus_FlipFix_Seen()) {
 		IGPlus_FlipFix_bBlendUnseen = false;
-		if (IGPlus_FlipFix_DrawFrom(Seq, Frame, FlipEnd))
+		if (IGPlus_FlipFix_DrawFrom(Seq, Frame, FlipEnd)) {
+			IGPlus_FlipFix_Note(Seq, Left, "from drew="$IGPlus_FlipFix_Seq, bStart);
 			return;
+		}
 	}
 	First = IGPlus_FlipFix_BlendFirst;
 	if (bStart) {
@@ -18866,7 +18872,9 @@ simulated function int IGPlus_FlipFix_Setting() {
 
 // enableDebugData 1: one line for every blend out of a turned-over pose,
 // with the setting on any value, so a log shows how often it happens and what
-// was done. bStart false: the model came into view in the middle of the blend.
+// was done, and for a blend that started out of sight when its start pose is
+// drawn. bStart false: the model came into view in the middle of the blend.
+// drew=: the animation drawn that frame.
 simulated function IGPlus_FlipFix_Note(name Seq, float Left, string What, bool bStart) {
 	local bbPlayer LP;
 	local string S;
