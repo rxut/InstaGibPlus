@@ -231,6 +231,7 @@ function bool ReplaceWith(actor Other, string aClassName)
 		Inventory(A).PickupMessageClass = Inventory(Other).PickupMessageClass;
 		Inventory(A).ItemMessageClass = Inventory(Other).ItemMessageClass;
 		Inventory(A).RespawnTime = Inventory(Other).RespawnTime;
+		Inventory(A).bHeldItem = Inventory(Other).bHeldItem;
 		Inventory(A).bRotatingPickup = Inventory(Other).bRotatingPickup;
 		Inventory(A).AttachTag = Inventory(Other).AttachTag;
 		Inventory(A).bBounce = Inventory(Other).bBounce;
