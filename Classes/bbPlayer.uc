@@ -9519,10 +9519,9 @@ simulated function IGPlus_PRTPicturePlace(int Frame, float Lead, optional float 
 		A = IGPlus_ShownPaceA;
 		B = (A + 1) & 31;
 		// (Still the two updates of that frame: a respawn starts the list anew.)
-		if (IGPlus_TI_Tick[A] == IGPlus_ShownPaceTick && IGPlus_TI_Tick[B] > IGPlus_TI_Tick[A]
-				&& IGPlus_TI_IsJump(IGPlus_TI_Loc[A], IGPlus_TI_Loc[B], IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A], TickLen) == false)
-			Spot += (IGPlus_TI_Loc[B] - IGPlus_TI_Loc[A])
-				* ((IGPlus_TI_Sent(IGPlus_ShownR) - float(IGPlus_TI_Tick[A])) / float(IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A]) - IGPlus_ShownPaceAlpha);
+		if (IGPlus_TI_Tick[A] == IGPlus_ShownPaceTick && IGPlus_TI_Tick[B] > IGPlus_TI_Tick[A])
+			Spot += IGPlus_TI_Between(A, (IGPlus_TI_Sent(IGPlus_ShownR) - float(IGPlus_TI_Tick[A])) / float(IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A]), TickLen)
+				- IGPlus_TI_Between(A, IGPlus_ShownPaceAlpha, TickLen);
 	}
 	IGPlus_PRTSentShift = Spot - IGPlus_ShownLoc;
 	IGPlus_PRTRuleDbgLoc = Spot;
@@ -14716,9 +14715,10 @@ event ServerTick(float DeltaTime) {
 	}
 	IGPlus_ProcessRemoteMovement();
 	xxRememberPosition();
-	// (Only a server demo reads what this works out.)
-	if (zzUTPure != None && zzUTPure.IGPlus_DemoRecSpec != None)
-		IGPlus_SDServerRecord(DeltaTime);
+	// (Every tick, with no server demo running too: its clock and delays take
+	// several seconds to settle, and a demo that starts mid-map began with
+	// the camera and the other players at the wrong delay (rig).)
+	IGPlus_SDServerRecord(DeltaTime);
 	IGPlus_SDCheckPickups();
 	if (IGPlus_WarpFixUpdate && IGPlus_EnableWarpFix) {
 		IGPlus_WarpFixData.OldLocation = Location;
@@ -17807,15 +17807,23 @@ simulated function float IGPlus_TI_Pace(float R, float TickLen, float DeltaTime)
 // position, to the precision of a float. With no two updates around the
 // moment (past the newest one, or before the oldest) it is IGPlus_TI_Sample.
 simulated function vector IGPlus_TI_SamplePaced(float TickLen) {
-	local int A, B;
-
 	if (IGPlus_TI_PaceA < 0)
 		return IGPlus_TI_Sample(IGPlus_TI_DrawnR, TickLen, IGPlus_TI_bDrawnHeld);
-	A = IGPlus_TI_PaceA;
+	return IGPlus_TI_Between(IGPlus_TI_PaceA, IGPlus_TI_PaceAlpha, TickLen);
+}
+
+// The spot between update A and the one after it, Alpha of the way (0 to 1).
+// Not between the two ends of a teleport: at the older one. The one place
+// this is worked out: the drawing (IGPlus_TI_SamplePaced, IGPlus_TI_Sample)
+// and our own trace of a shot (IGPlus_PRTPicturePlace) both come here, so
+// they cannot differ. The server does the same (UTPlusDummy.CompStartTick).
+simulated function vector IGPlus_TI_Between(int A, float Alpha, float TickLen) {
+	local int B;
+
 	B = (A + 1) & 31;
 	if (IGPlus_TI_IsJump(IGPlus_TI_Loc[A], IGPlus_TI_Loc[B], IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A], TickLen))
 		return IGPlus_TI_Loc[A];
-	return IGPlus_TI_Loc[A] + (IGPlus_TI_Loc[B] - IGPlus_TI_Loc[A]) * IGPlus_TI_PaceAlpha;
+	return IGPlus_TI_Loc[A] + (IGPlus_TI_Loc[B] - IGPlus_TI_Loc[A]) * Alpha;
 }
 
 // Where the player was at tick position R: between the two updates around
@@ -17844,10 +17852,7 @@ simulated function vector IGPlus_TI_Sample(float R, float TickLen, optional bool
 		if (R >= float(IGPlus_TI_Tick[A])) {
 			if (IGPlus_TI_Tick[B] <= IGPlus_TI_Tick[A])
 				return IGPlus_TI_Loc[B];
-			if (IGPlus_TI_IsJump(IGPlus_TI_Loc[A], IGPlus_TI_Loc[B], IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A], TickLen))
-				return IGPlus_TI_Loc[A];
-			return IGPlus_TI_Loc[A] + (IGPlus_TI_Loc[B] - IGPlus_TI_Loc[A])
-				* ((R - float(IGPlus_TI_Tick[A])) / float(IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A]));
+			return IGPlus_TI_Between(A, (R - float(IGPlus_TI_Tick[A])) / float(IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A]), TickLen);
 		}
 	}
 	return IGPlus_TI_Loc[(IGPlus_TI_Head - IGPlus_TI_Num) & 31];
