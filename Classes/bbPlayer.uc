@@ -531,6 +531,10 @@ var Mover IGPlus_ShotLift;
 var vector IGPlus_ShotLead;
 var bool IGPlus_bShotLead;
 var float IGPlus_LiftLateAvg;          // server: how late our moves usually run (IGPlus_MoveLate), about the last half second
+// Rifle and sniper shots at a player whose updates were late or lost on the shooter's screen (drawn carried on
+// past their newest update, or eased back after a gap), and how many of those the two traces disagreed on.
+var int IGPlus_HitStatLate, IGPlus_HitStatLateDiff;
+var int IGPlus_ABStatCarryChanges;   // how often the tick length sent for carrying players on changed (IGPlus_TI_CarryLen)
 var int IGPlus_HitStatOriginFar;     // rifle and sniper shots fired while the two were further apart than close
 var float IGPlus_HitStatOriginGapMax;
 
@@ -6872,6 +6876,7 @@ function IGPlus_DetLogSummary() {
 		@"eyeUsed="$IGPlus_HitStatEyeUsed@"eyeRefused="$IGPlus_HitStatEyeRefused
 		@"eyeDiffAvg="$EyeAvg@"eyeDiffMax="$IGPlus_HitStatEyeDiffMax
 		@"originFar="$IGPlus_HitStatOriginFar@"originGapMax="$IGPlus_HitStatOriginGapMax
+		@"hitLate="$IGPlus_HitStatLate@"hitLateDiff="$IGPlus_HitStatLateDiff@"carryLenChanges="$IGPlus_ABStatCarryChanges
 		@"ping="$PlayerReplicationInfo.Ping@"lostMoves="$IGPlus_DetLostMoves);
 }
 
@@ -8797,8 +8802,11 @@ function IGPlus_ABTick(float DeltaTime) {
 		IGPlus_ABTickLen = DeltaTime;
 	else
 		IGPlus_ABTickLen += (DeltaTime - IGPlus_ABTickLen) * 0.02;
-	if (IGPlus_TI_CarryLen <= 0.0 || Abs(IGPlus_ABTickLen - IGPlus_TI_CarryLen) > 0.005 * IGPlus_TI_CarryLen)
+	if (IGPlus_TI_CarryLen <= 0.0 || Abs(IGPlus_ABTickLen - IGPlus_TI_CarryLen) > 0.005 * IGPlus_TI_CarryLen) {
+		if (IGPlus_TI_CarryLen > 0.0)
+			IGPlus_ABStatCarryChanges++;
 		IGPlus_TI_CarryLen = IGPlus_ABTickLen;
+	}
 
 	// The client's clock seen from here: the lowest (arrival - timestamp) of
 	// the last 3 to 4 seconds. Taken here, where Level.TimeSeconds is the
@@ -10256,6 +10264,11 @@ function IGPlus_HitCompare(Actor Other, bool bHead, vector Start, vector Dir, ve
 	// verdict is from the trace on our own rule (IGPlus_ClientShotTrace).
 	bDrawnHit = bClientHit != IGPlus_bShotDrawnDiffers;
 	IGPlus_HitStatShots++;
+	if (IGPlus_bPRTInterp && (IGPlus_bPRTInterpPast || IGPlus_TI_SpanEase(IGPlus_PRTInterpSpan, IGPlus_bPRTInterpPast))) {
+		IGPlus_HitStatLate++;
+		if (bServerHit != bClientHit)
+			IGPlus_HitStatLateDiff++;
+	}
 	// How far the shooter's own spot was from ours when it fired.
 	if (IGPlus_ShotOriginGap >= 0.0) {
 		if (IGPlus_ShotOriginFrom != 1)
