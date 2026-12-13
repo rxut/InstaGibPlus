@@ -339,7 +339,7 @@ static function Sound GetTeamHitSound(ClientSettings Settings) {
 	return Settings.LoadedHitSound[Settings.SelectedTeamHitSound];
 }
 
-static function PlaySoundWithPitch469(PlayerPawn Me, Sound S, float Volume, optional byte Priority, optional float Pitch) {
+static function PlaySoundWithPitch469(Actor Me, Sound S, float Volume, optional byte Priority, optional float Pitch) {
 	local string TSP;
 
 	TSP = Me.GetPropertyText("TransientSoundPriority");
@@ -353,7 +353,7 @@ static function PlaySoundWithPitch469(PlayerPawn Me, Sound S, float Volume, opti
 	Me.SetPropertyText("TransientSoundPriority", TSP);
 }
 
-static function PlaySoundWithPitch436(PlayerPawn Me, Sound S, float Volume, optional byte Priority, optional float Pitch) {
+static function PlaySoundWithPitch436(Actor Me, Sound S, float Volume, optional byte Priority, optional float Pitch) {
 	while (Volume > 0.0) {
 		Me.PlaySound(S, SLOT_None, float(Priority), false, , Pitch);
 		Volume -= 1.0;
@@ -361,14 +361,20 @@ static function PlaySoundWithPitch436(PlayerPawn Me, Sound S, float Volume, opti
 }
 
 static function PlaySoundWithPitch(PlayerPawn Me, Sound S, float Volume, optional byte Priority, optional float Pitch) {
+	local Actor SoundPlayer;
+
 	Volume = FClamp(Volume, 0.0, 6.0);
+	// A spectator hears from the player it follows (as PlayerPawn.ClientPlaySound).
+	SoundPlayer = Me;
+	if (Me.ViewTarget != None)
+		SoundPlayer = Me.ViewTarget;
 
 	if (int(Me.Level.EngineVersion) >= 469) {
 		// >=469
-		PlaySoundWithPitch469(Me, S, Volume, Priority, Pitch);
+		PlaySoundWithPitch469(SoundPlayer, S, Volume, Priority, Pitch);
 	} else {
 		// <469
-		PlaySoundWithPitch436(Me, S, Volume, Priority, Pitch);
+		PlaySoundWithPitch436(SoundPlayer, S, Volume, Priority, Pitch);
 	}
 }
 
