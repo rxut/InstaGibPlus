@@ -52,7 +52,7 @@ simulated function PostNetBeginPlay()
 	super.PostNetBeginPlay();
 
 	class'IGPlus_Glide'.static.Begin(self, IGPlus_SkipStart,
-		bbPlayer(Instigator) != None && bbPlayer(Instigator).ClientWeaponSettingsData.bRocketUseClientSideAnimations);
+		bbPlayer(Instigator) != None && bbPlayer(Instigator).ClientWeaponSettingsData.bRocketUseClientSideAnimations, IGPlus_HeldVelocity);
 
 	if (Instigator != None && bbPlayer(Instigator) != None && bbPlayer(Instigator).ClientWeaponSettingsData.bRocketUseClientSideAnimations)
 	{

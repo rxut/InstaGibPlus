@@ -387,6 +387,12 @@ function TestGlideGap() {
 		&& 1.0 + 1.5 * 0.3 / class'IGPlus_Glide'.static.GlideTimeFor(0.3) <= 2.5001
 		&& 1.0 + 1.5 * 0.05 / class'IGPlus_Glide'.static.GlideTimeFor(0.05) <= 2.5001,
 		"GlideGap_never_draws_it_over_two_and_a_half_times_its_speed");
+	// A bio gel that got here already lying on the floor, 300 units from its
+	// spawn spot, is drawn where it is. One sent after a 250 ms catch-up glides.
+	LogTestResult(class'IGPlus_Glide'.static.IsLate(class'IGPlus_Glide'.static.CatchUpFor(300.0, 0.0, 1.0))
+		&& class'IGPlus_Glide'.static.IsLate(class'IGPlus_Glide'.static.CatchUpFor(300.0, 840.0, 1.1)) == false
+		&& class'IGPlus_Glide'.static.IsLate(class'IGPlus_Glide'.static.CatchUpFor(210.0, 840.0, 1.0)) == false,
+		"GlideGap_not_for_a_projectile_that_got_here_late");
 }
 
 // The shooter's own copy and the server's projectile leave the gun at the

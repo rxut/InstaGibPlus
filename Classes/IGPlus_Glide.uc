@@ -32,6 +32,10 @@ const IGPLUS_GLIDE_TIME_SMOOTH = 0.12;
 const IGPLUS_GLIDE_TIME_EVEN = 0.1;
 // Longest a glide with an end spot waits for it.
 const IGPLUS_GLIDE_END_MAX = 0.5;
+// A gap that takes longer than this to close at the projectile's speed is
+// not from the catch-up: the projectile got here late (out of sight until it
+// had landed or flown on). It is drawn where it is.
+const IGPLUS_GLIDE_LATE = 0.5;
 
 static function float GlideTime() {
 	if (IGPLUS_GLIDE_SMOOTH == 1)
@@ -45,6 +49,15 @@ static function float GlideTime() {
 // Tick Interpolation).
 static function float GlideTimeFor(float CatchUp) {
 	return FMax(GlideTime(), CatchUp);
+}
+
+// Real seconds a gap of Gap units takes at Speed: the catch-up it came from.
+static function float CatchUpFor(float Gap, float Speed, float TimeDilation) {
+	return Gap / FMax(Speed, 1.0) / TimeDilation;
+}
+
+static function bool IsLate(float CatchUp) {
+	return CatchUp > IGPLUS_GLIDE_LATE;
 }
 
 // The part of the gap still open, A from 0 (at the gun) to 1 (closed).
@@ -72,8 +85,11 @@ static function bool IsOwnCopy(Actor Ctx, Pawn Shooter, bool bShooterHasCopy) {
 	return Me != None && Me == Shooter;
 }
 
-static function IGPlus_Glide Begin(Projectile Proj, vector SkipStart, bool bShooterHasCopy) {
+// HeldVelocity: the speed a projectile sent held still from a moving lift
+// (IGPlus_LiftShot) flies at, which it only takes on next tick.
+static function IGPlus_Glide Begin(Projectile Proj, vector SkipStart, bool bShooterHasCopy, optional vector HeldVelocity) {
 	local IGPlus_Glide G;
+	local float CatchUp;
 
 	if (Proj == None || Proj.Level.NetMode != NM_Client || SkipStart == vect(0,0,0))
 		return None;
@@ -81,13 +97,18 @@ static function IGPlus_Glide Begin(Projectile Proj, vector SkipStart, bool bShoo
 		return None;
 	if (IsOwnCopy(Proj, Proj.Instigator, bShooterHasCopy))
 		return None;
+	if (HeldVelocity == vect(0,0,0))
+		HeldVelocity = Proj.Velocity;
+	CatchUp = CatchUpFor(VSize(SkipStart - Proj.Location), VSize(HeldVelocity), Proj.Level.TimeDilation);
+	if (IsLate(CatchUp))
+		return None;
 	G = Proj.Spawn(class'IGPlus_Glide', Proj,, Proj.Location);
 	if (G == None)
 		return None;
 	G.P = Proj;
 	G.Off = SkipStart - Proj.Location;
 	G.T0 = Proj.Level.TimeSeconds;
-	G.Dur = GlideTimeFor(VSize(G.Off) / FMax(VSize(Proj.Velocity), 1.0) / Proj.Level.TimeDilation);
+	G.Dur = GlideTimeFor(CatchUp);
 	G.PathStart = SkipStart;
 	G.PathDir = Normal(-G.Off);
 	G.Apply(G.Off);

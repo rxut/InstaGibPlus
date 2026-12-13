@@ -124,7 +124,7 @@ simulated function PostNetBeginPlay()
 	super.PostNetBeginPlay();
 
 	class'IGPlus_Glide'.static.Begin(self, IGPlus_SkipStart,
-		bbPlayer(Instigator) != None && bbPlayer(Instigator).ClientWeaponSettingsData.bBioUseClientSideAnimations);
+		bbPlayer(Instigator) != None && bbPlayer(Instigator).ClientWeaponSettingsData.bBioUseClientSideAnimations, IGPlus_HeldVelocity);
 
 	if (Level.NetMode != NM_DedicatedServer)
 	{

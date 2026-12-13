@@ -148,7 +148,7 @@ simulated function PostNetBeginPlay()
 	super.PostNetBeginPlay();
 
 	class'IGPlus_Glide'.static.Begin(self, IGPlus_SkipStart,
-		bbPlayer(Instigator) != None && bbPlayer(Instigator).ClientWeaponSettingsData.bFlakUseClientSideAnimations);
+		bbPlayer(Instigator) != None && bbPlayer(Instigator).ClientWeaponSettingsData.bFlakUseClientSideAnimations, IGPlus_HeldVelocity);
 
 	if (GetWeaponSettings().FlakCompensatePing) {
 
