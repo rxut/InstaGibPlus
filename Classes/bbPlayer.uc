@@ -21384,7 +21384,9 @@ simulated function IGPlus_ClientWeaponCommand(byte Kind, byte F, class<Weapon> C
 		IGPlus_RunWeaponCommand(Kind, F, C);
 		return;
 	}
-	if (IGPlus_PSClientCanPredict()) {
+	// Next/Prev go to the server unless a predicted switch is running: a weapon
+	// just picked up reaches us late, and our pick would be the one past it.
+	if (IGPlus_PSClientCanPredict() && (IGPlus_PSRunning() || (Kind != 3 && Kind != 4))) {
 		IGPlus_PSClientCommand(Kind, F, C);
 		return;
 	}
