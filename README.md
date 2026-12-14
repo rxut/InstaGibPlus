@@ -90,7 +90,6 @@ These settings can be found in **InstaGibPlus.ini** under section **\[ClientSett
 1. [bEnableKillCam](#benablekillcam)
 1. [MinDodgeClickTime](#mindodgeclicktime)
 1. [bUseOldMouseInput](#buseoldmouseinput)
-1. [SmoothVRController](#smoothvrcontroller)
 1. [bShowFPS](#bshowfps)
 1. [FPSLocationX](#fpslocationx)
 1. [FPSLocationY](#fpslocationy)
@@ -619,12 +618,6 @@ A players view is defined by yaw and pitch, which are quantized to 65536 degrees
 
 If `True`, two successive inputs of 1.5° change in yaw result in a 2° turn (int(1.5) + int(1.5) = 1 + 1 = 2).
 If `False`, two successive inputs of 1.5° change in yaw result in a 3° turn.
-
-## SmoothVRController
-**Type: PIDControllerSettings**  
-**Default: (p=0.09,i=0.05,d=0.00)**  
-
-This holds the PID settings for the controller thats smoothing the view of players youre spectating as a spectator (see [PID controller](https://en.wikipedia.org/wiki/PID_controller)).
 
 ## bShowFPS
 **Type: bool**  

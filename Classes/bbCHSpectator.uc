@@ -20,13 +20,7 @@ var float   zzLastHitSound, zzLastTeamHitSound, zzNextTimeTime;
 var bool zzTrue,zzFalse;		// True & False
 
 // Smooth ViewRotation when spectating in 1st person
-struct PIDController {
-    var int PrevErr;
-    var float Integral;
-};
-
-var PIDController PitchController;
-var PIDController YawController;
+const AimEaseTime = 0.030; // seconds
 var rotator LastTargetViewRotation;
 var rotator LastRotation;
 var Actor LastViewTarget;
@@ -129,19 +123,6 @@ function int NormRotDiff(int diff) {
 
 function int NormRot(int a) {
     return a & 0xFFFF;
-}
-
-function int TickPID(out PIDController C, float DeltaTime, int Error) {
-    local float Derivative;
-
-    C.Integral += Error * DeltaTime;
-    Derivative = (Error - C.PrevErr) / DeltaTime;
-    C.PrevErr = Error;
-
-    return NormRotDiff(
-    	Settings.SmoothVRController.p * Error +
-    	Settings.SmoothVRController.i * C.Integral +
-    	Settings.SmoothVRController.d * Derivative);
 }
 
 function xxPlayerTickEvents()
@@ -308,16 +289,18 @@ state GameEnded
 	}
 }
 
+// The followed player's aim eases toward each update the server sends over a
+// fixed time, the same at any frame rate.
 function SmoothRotation(float DeltaTime)
 {
 	local bbPlayer P;
-	local int Pitch, Yaw;
-	local int DeltaPitch, DeltaYaw;
+	local float A;
 
 	P = bbPlayer(ViewTarget);
 	if (P != none) {
 		if (P != LastViewTarget) {
 			LastRotation = TargetViewRotation;
+			LastTargetViewRotation = TargetViewRotation;
 			LastViewTarget = P;
 		}
 		if (LastRotation.Pitch != TargetViewRotation.Pitch || LastRotation.Yaw != TargetViewRotation.Yaw) {
@@ -325,14 +308,9 @@ function SmoothRotation(float DeltaTime)
 			TargetViewRotation = LastRotation;
 		}
 
-		Pitch = LastTargetViewRotation.Pitch;
-		Yaw = LastTargetViewRotation.Yaw;
-
-		DeltaPitch = TickPID(PitchController, DeltaTime, NormRotDiff(Pitch - TargetViewRotation.Pitch));
-		DeltaYaw = TickPID(YawController, DeltaTime, NormRotDiff(Yaw - TargetViewRotation.Yaw));
-
-		TargetViewRotation.Pitch = NormRot(TargetViewRotation.Pitch + DeltaPitch);
-		TargetViewRotation.Yaw = NormRot(TargetViewRotation.Yaw + DeltaYaw);
+		A = 1.0 - Exp(-DeltaTime / AimEaseTime);
+		TargetViewRotation.Pitch = NormRot(TargetViewRotation.Pitch + int(A * NormRotDiff(LastTargetViewRotation.Pitch - TargetViewRotation.Pitch)));
+		TargetViewRotation.Yaw = NormRot(TargetViewRotation.Yaw + int(A * NormRotDiff(LastTargetViewRotation.Yaw - TargetViewRotation.Yaw)));
 		TargetViewRotation.Roll = 0;
 
 		LastRotation = TargetViewRotation;

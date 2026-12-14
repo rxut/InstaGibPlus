@@ -2,12 +2,6 @@
 	config(InstaGibPlus)
 	perobjectconfig;
 
-struct PIDControllerSettings {
-	var() float p;
-	var() float i;
-	var() float d;
-};
-
 enum EHitSoundSource {
 	HSSRC_Server,
 	HSSRC_Client
@@ -97,7 +91,6 @@ var config bool   bSmoothDiscCorrections; // Our own deterministic disc: a serve
 var config bool   bSmoothDiscCorrectionsDefaulted; // bSmoothDiscCorrections was turned on once, when it became the default
 var config float  MinDodgeClickTime; // Minimum time between two presses of the same direction for them to count as a dodge
 var config bool   bUseOldMouseInput;
-var config PIDControllerSettings SmoothVRController;
 var config bool   bShowFPS;
 var config float  FPSLocationX;
 var config float  FPSLocationY;
@@ -627,7 +620,6 @@ simulated function string DumpSettings() {
 		GetSetting("bSmoothDiscCorrections")$
 		GetSetting("MinDodgeClickTime")$
 		GetSetting("bUseOldMouseInput")$
-		GetSetting("SmoothVRController")$
 		GetSetting("bShowFPS")$
 		GetSetting("FPSLocationX")$
 		GetSetting("FPSLocationY")$
@@ -742,7 +734,6 @@ defaultproperties
 	bSmoothDiscCorrections=True
 	MinDodgeClickTime=0
 	bUseOldMouseInput=False
-	SmoothVRController=(p=0.09,i=0.05,d=0.00)
 	bShowFPS=False
 	FPSLocationX=1.0
 	FPSLocationY=0.0
