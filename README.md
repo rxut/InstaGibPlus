@@ -1917,7 +1917,7 @@ Jitter bounding does not run while [bEnableAdaptiveBuffering](#benableadaptivebu
 If enabled, a player whose moves stop arriving for longer than [WarpFixDelay](#warpfixdelay) is handled in three places:
 
 * The server doesn't run the missed time when their moves come back. They are put back where the server last had them on their own screen, and the other players don't see them jump forward.
-* The other players' clients stop moving them on and put them back at the last spot the server sent. With [bEnableTickInterpolation](#benabletickinterpolation) on, this part does nothing: a stalled player already stops where the last update had them.
+* The other players' clients stop moving them on and put them back at the last spot the server sent. With [bEnableTickInterpolation](#benabletickinterpolation) on, this part does nothing: the server moves a stalled player on itself.
 * The rewind for shots places them where those clients show them.
 
 Off, the server runs the whole gap at once when the moves come back. The player keeps their own position and the others see them jump. [bEnableAdaptiveBuffering](#benableadaptivebuffering) holds a late player for shorter gaps either way.
@@ -1972,7 +1972,7 @@ What you notice:
 
 It costs the server about 12 bytes for each other player in each tick.
 
-A client's Location Offset Fix setting has no effect while this is on. The picture is later than without it, by the delay above. A player whose packets stall is drawn standing still for a moment and then catches up. [bEnableAdaptiveBuffering](#benableadaptivebuffering) evens that out on the server.
+A client's Location Offset Fix setting has no effect while this is on. The picture is later than without it, by the delay above. A player whose packets stall keeps going the way they were headed. Once their moves are back, they move over to where they really are. Shots test the spot you see.
 
 Keeps [bEnablePingCompensation](#benablepingcompensation) on while it is on, whatever the weapon settings say. Without them the server would test your shots against where the players are now. The ini keeps its own values. The Weapon Settings tab of the IG+ menu shows it ticked and grayed out. Not used with bEnableInputReplication. Players on lifts are drawn the same way, with no lift handling of their own yet.
 

@@ -1161,6 +1161,17 @@ var float IGPlus_TI_MoveTS;          // server: the move time that stamp belongs
 // time a tick ran varies, so the spots of two ticks are an uneven time apart.
 // With this a client knows how far apart (IGPlus_TI_Pace).
 var byte IGPlus_NetMoveT;
+// Server: the spot the other screens draw us at (IGPlus_TI_Publish), and the tick it was last sent in.
+var vector IGPlus_TI_PubLoc, IGPlus_TI_PubVel, IGPlus_TI_PubOff;
+var bool IGPlus_TI_bPubAir;
+var int IGPlus_TI_PubTick;
+var float IGPlus_TI_PubT, IGPlus_TI_PubPrevDelta;
+var float IGPlus_TI_PubLate;         // how late our newest move is, while the spot is a guess. 0: it is our own
+var float IGPlus_TI_PubTS;           // the server time of that tick
+var float IGPlus_TI_PubMoveTS;       // the server time of our last tick with a move
+var float IGPlus_TI_StallGap, IGPlus_TI_StallOff; // the stall going on, for its [STALL] line
+var Teleporter IGPlus_TI_Pad;         // the last swJumpPad a guess met (IGPlus_TI_PadPush), and where it throws to
+var Actor IGPlus_TI_PadTarget;
 // Server: our velocity in that tick's snapshot (UTPlusDummy.Tick), so after
 // a push in that tick too. Sent with every pawn, in a value of its own: the
 // engine's Velocity of another player's pawn is the client's own guess, which
@@ -1239,14 +1250,6 @@ var vector IGPlus_TI_RunLoc;         // where the run on has the body
 var vector IGPlus_TI_RunVel;         // and its velocity
 var vector IGPlus_TI_RunOff;         // after a run on: how far it was off, taken out over the next frames
 var bool IGPlus_TI_bRunOn;           // a run on is under way
-// A stall eased out: the update the player was carried on from (tick, spot,
-// velocity, in the air), the tick of the first update after it, its bits for
-// a shot's Span (IGPlus_TI_SpanEase and IGPlus_TI_EaseLead, 0: no ease), and
-// how far the carried spot is from the updates' at the tick position the ease
-// starts from.
-var int IGPlus_TI_EaseCode, IGPlus_TI_EaseTa, IGPlus_TI_EaseTb;
-var vector IGPlus_TI_EaseLoc, IGPlus_TI_EaseVel, IGPlus_TI_EaseOff;
-var byte IGPlus_TI_EaseAir;
 var bool IGPlus_TI_bPlacePending;    // another player's pawn: put back in the map by its own Tick, PreRender has yet to place it
 var float IGPlus_TI_PendingDelta;    // our client: frame time since the last drawing, for PreRender's pass over the other players
 // The crouch that came with each update, and the one that goes with the tick
@@ -1407,8 +1410,9 @@ const IGPLUS_TI_MAX_DELAY = 10.0;
 const IGPLUS_TI_MAX_CARRY = 24.0;    // ticks a player is carried on past their newest update
 const IGPLUS_TI_CARRY_SEC = 0.2;     // and never for longer than this: the limit of the server's rewind (UTPlusDummy.CompSwap)
 const IGPLUS_TI_RUN_ON_SEC = 0.4;    // seconds a player runs on past that carry on our screen only, then they stop
-const IGPLUS_TI_EASE_GAP = 4;        // ticks between two updates from which a stall is eased out (IGPlus_TI_EaseShare)
-const IGPLUS_TI_EASE_TICKS = 7.0;    // ticks the carried spot takes to give way to the updates
+const IGPLUS_TI_GUESS_SEC = 0.4;     // a late player is carried on for at most this long (IGPlus_TI_Ahead)
+const IGPLUS_TI_FADE_SPEED = 800.0;  // units a second a wrong guess is taken back with
+const IGPLUS_TI_STALL_TICKS = 4;     // ticks without a move from which the server carries a player on (IGPlus_TI_Publish)
 const IGPLUS_TI_SPAN_ALL = 32;       // in a shot's Span: our own download was late (IGPlus_TI_SpanFirst)
 const IGPLUS_TI_MT_UNIT = 0.0005;    // seconds in one step of IGPlus_NetMoveT
 const IGPLUS_TI_MT_WRAP = 0.128;     // seconds until IGPlus_NetMoveT comes round again
@@ -4738,12 +4742,7 @@ static function int IGPlus_TI_Pack(float R, optional bool bPast, optional bool b
 		D = D | (1 << 24);
 	if (bPast && bHeld)
 		D = D | (1 << 25);
-	// An eased stall (IGPlus_TI_SpanEase): its lead rides in the delay's bits.
-	// It is the delay the ease began with, to half a tick.
-	if (IGPlus_TI_SpanEase(Span, bPast))
-		D = D | (1 << 25) | (((Span >> 8) & 31) << 26);
-	else
-		D = D | (Clamp(int(Delay * 2.0 + 0.5), 0, 31) << 26);
+	D = D | (Clamp(int(Delay * 2.0 + 0.5), 0, 31) << 26);
 	return D;
 }
 // The tick position as IGPlus_TI_Pack sends it: the server reads it in 64ths
@@ -4778,12 +4777,7 @@ static function int IGPlus_TI_Span(int RTick, int TickA, int TickB) {
 	return (A & 3) | ((B & 3) << 2) | ((A & 4) << 2) | ((B & 4) << 3);
 }
 static function int IGPlus_TI_UnpackSpan(int Data) {
-	local int Span;
-
-	Span = ((Data >>> 11) & 15) | (((Data >>> 16) & 3) << 4);
-	if ((Data & (1 << 24)) == 0 && (Data & (1 << 25)) != 0)
-		Span = Span | 64 | (((Data >>> 26) & 31) << 8);
-	return Span;
+	return ((Data >>> 11) & 15) | (((Data >>> 16) & 3) << 4);
 }
 // The tick of the older of those two updates, for a report at tick RTick
 // (or a multiple of 8 before it, IGPlus_TI_Span).
@@ -4919,45 +4913,6 @@ static function vector IGPlus_TI_CarrySpot(Actor Tracer, vector From, vector Vel
 		}
 	}
 	return To;
-}
-// After a stall a player was carried on by a guess, and their next update
-// shows where they really went. What the guess was off by is not dropped in
-// one frame: up to tick position E0 they stay on the carried spot, and from
-// there they are drawn where the updates have them plus this share of the
-// gap between the two at E0, for IGPLUS_TI_EASE_TICKS ticks. So they move
-// the way they really moved at once, and only the gap fades. It depends on
-// the tick position alone, so the server stands them on the same spot for a
-// shot (UTPlusDummy.EaseFind).
-static function float IGPlus_TI_EaseShare(float R, float E0) {
-	local float U;
-
-	U = (R - E0) / IGPLUS_TI_EASE_TICKS;
-	if (U <= 0.0)
-		return 1.0;
-	if (U >= 1.0)
-		return 0.0;
-	// Fast at first: most of the gap is gone in the first third.
-	return (1.0 - U) * (1.0 - U);
-}
-// How far the spot carried on from update A is from the one between A and B,
-// Past ticks after A (B came Ticks after A). Client and server both use this.
-static function vector IGPlus_TI_EaseGap(Actor Tracer, vector LocA, vector VelA, bool bAirA, float GravZ, float Height, vector LocB, float Past, int Ticks, float TickLen, optional float Radius) {
-	return IGPlus_TI_CarrySpot(Tracer, LocA, VelA, IGPlus_TI_CarryTicks(Past, false) * TickLen, bAirA, GravZ, Height, Radius)
-		- (LocA + (LocB - LocA) * FClamp(Past / float(Ticks), 0.0, 1.0));
-}
-// Two updates this many ticks apart are a stall. Client and server both use this.
-static function bool IGPlus_TI_EaseIsGap(int Ticks) {
-	return Ticks >= IGPLUS_TI_EASE_GAP;
-}
-// Was the player drawn with a stall eased out? Bit 6 of a shot's Span says so.
-// In the report it is the held bit, which only counts past the newest update.
-static function bool IGPlus_TI_SpanEase(int Span, bool bPast) {
-	return bPast == false && (Span & 64) != 0;
-}
-// How many ticks before the first update after the stall the share starts to
-// fall: bits 8 to 12 of that Span, in half ticks.
-static function float IGPlus_TI_EaseLead(int Span) {
-	return 0.5 * float((Span >> 8) & 31);
 }
 static function float IGPlus_TI_CarryTicks(float Past, bool bHeld) {
 	if (bHeld || Past <= 0.0)
@@ -9758,7 +9713,7 @@ function IGPlus_ClientShotTraceDebug(Actor Other, Actor Drawn, bool bRule, vecto
 	if (IGPlus_EnableTickInterp && bPicture && Best.IGPlus_bPRTRuleDbgValid)
 		S = S@"sentShift="$VSize(Best.IGPlus_PRTSentShift)@"drawnHit="$(IGPlus_LineCylinderGap(StartTrace, Dir, Best.IGPlus_ShownLoc, Best.CollisionRadius, Best.CollisionHeight) == 0.0);
 	if (IGPlus_EnableTickInterp)
-		S = S@"shownR="$IGPlus_TI_Str(Best.IGPlus_ShownR, IGPlus_TI_TickBase)@"past="$Best.IGPlus_bShownPast@"all="$(Best.IGPlus_bShownPast && (Best.IGPlus_ShownSpan & IGPLUS_TI_SPAN_ALL) != 0)@"ease="$IGPlus_TI_SpanEase(Best.IGPlus_ShownSpan, Best.IGPlus_bShownPast)@"held="$Best.IGPlus_bShownHeld@"duck="$Best.IGPlus_ShownDuck
+		S = S@"shownR="$IGPlus_TI_Str(Best.IGPlus_ShownR, IGPlus_TI_TickBase)@"past="$Best.IGPlus_bShownPast@"all="$(Best.IGPlus_bShownPast && (Best.IGPlus_ShownSpan & IGPLUS_TI_SPAN_ALL) != 0)@"held="$Best.IGPlus_bShownHeld@"duck="$Best.IGPlus_ShownDuck
 			@"ticks="$(IGPlus_TI_TickBase + IGPlus_TI_SpanFirst(int(Best.IGPlus_ShownR), Best.IGPlus_ShownSpan, Best.IGPlus_bShownPast))$"-"$(IGPlus_TI_TickBase + IGPlus_TI_SpanAfter(int(Best.IGPlus_ShownR), Best.IGPlus_ShownSpan))
 			@"newTick="$(IGPlus_TI_TickBase + Best.IGPlus_TI_Tick[(Best.IGPlus_TI_Head - 1) & 31])@"delay="$IGPlus_Fmt1(Best.IGPlus_TI_Delay)
 			@"tickMs="$IGPlus_Fmt1(1000.0 * IGPlus_TI_TickLen);
@@ -10272,7 +10227,7 @@ function IGPlus_HitCompare(Actor Other, bool bHead, vector Start, vector Dir, ve
 	// verdict is from the trace on our own rule (IGPlus_ClientShotTrace).
 	bDrawnHit = bClientHit != IGPlus_bShotDrawnDiffers;
 	IGPlus_HitStatShots++;
-	if (IGPlus_bPRTInterp && (IGPlus_bPRTInterpPast || IGPlus_TI_SpanEase(IGPlus_PRTInterpSpan, IGPlus_bPRTInterpPast))) {
+	if (IGPlus_bPRTInterp && IGPlus_bPRTInterpPast) {
 		IGPlus_HitStatLate++;
 		if (bServerHit != bClientHit)
 			IGPlus_HitStatLateDiff++;
@@ -14677,6 +14632,219 @@ function bool IGPlus_HasArmor() {
 	return false;
 }
 
+// Server: would A throw us at spot L? V: our speed, then the one it gives. A
+// kicker as Kicker.PostTouch, a swJumpPad as its CalcVelocity works it out,
+// both without their random parts.
+function bool IGPlus_TI_Launch(Actor A, vector L, out vector V) {
+	local NN_Kicker K;
+	local Teleporter P;
+	local Actor Dest;
+	local vector To, HL, HN;
+	local float Slope, Dist;
+
+	K = NN_Kicker(A);
+	if (K != None) {
+		if (K.bRandomize || IsA(K.KickedClasses) == false || K.IGPlus_KickedLately(self, 0.5))
+			return false;
+		V = V * vect(1,1,0) * int(K.bKillVelocity == false) + K.KickVelocity;
+		return true;
+	}
+	P = Teleporter(A);
+	if (P == None || P.Class.Name != 'swJumpPad' || P.bEnabled == false || P.URL == ""
+			|| (P.GetPropertyText("bTeamOnly") ~= "true" && PlayerReplicationInfo.Team != int(P.GetPropertyText("TeamNumber")))
+			|| (P.Instigator == self && Level.TimeSeconds - float(P.GetPropertyText("JumpWait")) <= 1.0))
+		return false;
+	if (P != IGPlus_TI_Pad) {
+		IGPlus_TI_Pad = P;
+		IGPlus_TI_PadTarget = P;
+		foreach AllActors(class'Actor', Dest)
+			if (Dest != P && string(Dest.Tag) ~= P.URL)
+				IGPlus_TI_PadTarget = Dest;
+	}
+	Dest = IGPlus_TI_PadTarget;
+	To = Dest.Location - vect(0,0,1) * Dest.CollisionHeight;
+	if (P.GetPropertyText("bTraceGround") ~= "true" && Trace(HL, HN, To - vect(0,0,32768), Dest.Location, false) != None)
+		To = HL;
+	To.Z += float(P.GetPropertyText("TargetZOffset"));
+	To -= L - vect(0,0,1) * CollisionHeight;
+	Slope = Tan(float(P.GetPropertyText("JumpAngle")) * Pi / 180.0);
+	Dist = VSize(To * vect(1,1,0));
+	if (Dest == P || Dist * Slope <= To.Z)
+		return false;
+	V = Dist * Sqrt(-0.5 * P.Region.Zone.ZoneGravity.Z / (Dist * Slope - To.Z)) * (Normal(To * vect(1,1,0)) + Slope * vect(0,0,1));
+	return true;
+}
+
+// Server: where we are T seconds after our newest move if we kept going: on
+// the floor at our speed, through the air, along walls, up off a kicker or a
+// jump pad. A landing takes the speed the game takes (Landed), then we speed
+// up again the same way.
+function vector IGPlus_TI_Ahead(float T) {
+	local vector L, To, V, HL, HN, Wide, Tall;
+	local float D, Run;
+	local bool bAir;
+	local Actor A, Thrown;
+
+	L = Location;
+	V = Velocity;
+	Run = VSize(V);
+	bAir = Physics == PHYS_Falling;
+	Wide = vect(1,1,0) * default.CollisionRadius;
+	Tall = vect(0,0,1) * default.CollisionHeight;
+	for (T = FMin(T, IGPLUS_TI_GUESS_SEC); T > 0.0; T -= 0.04) {
+		D = FMin(T, 0.04);
+		if (bAir) {
+			To = L + V * D + 0.5 * Region.Zone.ZoneGravity * D * D;
+			V += Region.Zone.ZoneGravity * D;
+			if (Trace(HL, HN, To, L, false, Wide + Tall) != None) {
+				To = HL;
+				if (HN.Z >= 0.7) {
+					bAir = false;
+					V.Z = 0.0;
+					Run = FMin(VSize(V), GroundSpeed);
+					if (bDodging)
+						V *= DodgeEndVelocity;
+					else
+						V *= JumpEndVelocity;
+				} else
+					V -= HN * FMin(V dot HN, 0.0);
+			}
+		} else {
+			V = Normal(V) * FMin(VSize(V) + AccelRate * D, Run);
+			To = IGPlus_TI_CarrySpot(self, L, V, D, false, 0.0, default.CollisionHeight, default.CollisionRadius);
+			// (From half their height up: a ramp or a step is no wall.)
+			if (Trace(HL, HN, To, L, false, Wide + 0.5 * Tall) != None && Abs(HN.Z) < 0.7) {
+				To = HL;
+				V -= HN * FMin(V dot HN, 0.0);
+				Run = VSize(V);
+			}
+			// Off a ledge.
+			bAir = Region.Zone.bWaterZone == false && Trace(HL, HN, To - Tall - vect(0,0,30), To, false, Wide) == None;
+		}
+		foreach TraceActors(class'Actor', A, HL, HN, To, L, Wide + Tall) {
+			if (A == Thrown || IGPlus_TI_Launch(A, HL, V) == false)
+				continue;
+			Thrown = A;
+			To = HL;
+			bAir = true;
+			break;
+		}
+		L = To;
+	}
+	IGPlus_TI_PubVel = V;
+	IGPlus_TI_bPubAir = bAir;
+	return L;
+}
+
+// Server, a tick with a move while we are late: one line for a stall of 100 ms
+// and more, once we are on time again. Its longest gap between two moves, and
+// how far off the spot we were drawn at was at most.
+function IGPlus_TI_NoteStall() {
+	IGPlus_TI_StallGap = FMax(IGPlus_TI_StallGap, Level.TimeSeconds - IGPlus_TI_PubMoveTS);
+	IGPlus_TI_StallOff = FMax(IGPlus_TI_StallOff, VSize(IGPlus_TI_PubOff));
+	if (IGPlus_TI_PubLate > 0.0)
+		return;
+	if (IGPlus_TI_StallGap >= 0.1 * Level.TimeDilation)
+		IGPlus_EventLog("[STALL]"@PlayerReplicationInfo.PlayerName@"gapMs="$int(1000.0 * IGPlus_TI_StallGap / Level.TimeDilation)
+			@"off="$int(IGPlus_TI_StallOff)@"speed="$int(VSize(Velocity))@"ping="$PlayerReplicationInfo.Ping);
+	IGPlus_TI_StallGap = 0.0;
+	IGPlus_TI_StallOff = 0.0;
+}
+
+// Server, every tick (Tick Interpolation): the spot the other screens draw us
+// at, and the one shots test (UTPlusDummy takes it into its snapshot). While
+// our moves come in on time it is where we are. When none came for 4 ticks, and
+// until they are on time again, it is where our newest move gets us by now
+// (IGPlus_TI_Ahead). What a guess was off by fades out. We ourselves are
+// never moved by this.
+function IGPlus_TI_Publish(float DeltaTime) {
+	local vector Spot, Shown, Way, Fade, HL, HN;
+	local bool bMoved, bLate;
+	local float TS, Step, Move, Ago;
+
+	if (Health <= 0 || IsInState('Dying')) {
+		IGPlus_TI_PubLate = 0.0;
+		IGPlus_TI_PubOff = vect(0,0,0);
+		IGPlus_TI_PubTick = 0;
+		IGPlus_TI_StallGap = 0.0;
+		IGPlus_TI_StallOff = 0.0;
+		return;
+	}
+	Ago = DeltaTime + IGPlus_TI_PubPrevDelta;
+	IGPlus_TI_PubPrevDelta = DeltaTime;
+	bMoved = CurrentTimeStamp > IGPlus_TI_MoveTS;
+	bLate = IGPlus_TI_PubLate > 0.0;
+	// (On a lift they ride it on the server too, moves or not: where they are is right.)
+	if (bMoved == false && (IGPlus_TI_PubTick == 0 || (Mover(Base) == None
+			&& bLate == false && zzUTPure.IGPlus_GlobalTick - IGPlus_TI_PubTick < IGPLUS_TI_STALL_TICKS)))
+		return;
+	Move = CurrentTimeStamp - IGPlus_TI_MoveTS;
+	IGPlus_TI_MoveTS = CurrentTimeStamp;
+	TS = Level.TimeSeconds;
+	if ((bLate || bMoved == false) && Mover(Base) == None) {
+		// A guess is for the tick 2 ticks ago: the screens draw at least that far
+		// back, and by then the real move is often in. Only 0.95 of the time
+		// counts as late: a ping that went up for good is the new normal soon.
+		IGPlus_TI_PubLate = FMin(IGPlus_TI_PubLate + 0.95 * (TS - Ago - IGPlus_TI_PubTS) - Move, IGPLUS_TI_GUESS_SEC + 0.1);
+		// Back, or as late as Adaptive Buffering holds them.
+		if (bMoved && IGPlus_TI_PubLate < 3.0 * AverageServerDeltaTime)
+			IGPlus_TI_PubLate = 0.0;
+		if (IGPlus_TI_PubLate > 0.0)
+			TS -= Ago;
+	} else
+		IGPlus_TI_PubLate = 0.0;
+	Step = TS - IGPlus_TI_PubTS;
+	Shown = IGPlus_TI_PubLoc + IGPlus_TI_PubVel * Step;
+	if (IGPlus_TI_PubLate > 0.0) {
+		Spot = IGPlus_TI_Ahead(IGPlus_TI_PubLate);
+		if (IGPlus_TI_PubLate > IGPLUS_TI_GUESS_SEC)
+			IGPlus_TI_PubVel = vect(0,0,0);
+	} else {
+		Spot = Location;
+		IGPlus_TI_PubVel = Velocity;
+		IGPlus_TI_bPubAir = Physics == PHYS_Falling;
+	}
+	// The last spot was a guess, or held moves ran all at once (Adaptive Buffering, a burst).
+	if (bMoved && IGPlus_TI_PubTick != 0 && (bLate || Move - Step > 3.0 * AverageServerDeltaTime))
+		IGPlus_TI_PubOff = Shown - Spot;
+	if (bMoved) {
+		if (bLate)
+			IGPlus_TI_NoteStall();
+		IGPlus_TI_PubMoveTS = Level.TimeSeconds;
+	}
+	if (IGPlus_TI_PubOff != vect(0,0,0)) {
+		// Where the fade works against the way they run, at half their speed
+		// at most: they slow down, they never stop.
+		Fade = Normal(IGPlus_TI_PubOff) * FMin(VSize(IGPlus_TI_PubOff), IGPLUS_TI_FADE_SPEED * Step);
+		Way = Normal(IGPlus_TI_PubVel);
+		IGPlus_TI_PubOff -= Fade - Way * FMax(Fade dot Way - 0.5 * VSize(IGPlus_TI_PubVel) * Step, 0.0);
+		// Not into the floor.
+		if (IGPlus_TI_PubOff.Z < 0.0 && Trace(HL, HN, Spot + IGPlus_TI_PubOff, Spot + IGPlus_TI_PubOff * vect(1,1,0), false,
+				vect(1,1,0) * default.CollisionRadius + vect(0,0,1) * default.CollisionHeight) != None)
+			IGPlus_TI_PubOff.Z = HL.Z - Spot.Z;
+		// Nothing left, or a teleport.
+		if (VSize(IGPlus_TI_PubOff) < 0.5 || VSize(IGPlus_TI_PubOff) > 300.0
+				|| IGPlus_TI_IsJump(IGPlus_TI_PubLoc, Spot + IGPlus_TI_PubOff, 1, Step))
+			IGPlus_TI_PubOff = vect(0,0,0);
+	}
+	// The move time: by the server's clock while the spot is not the player's own.
+	if (bLate || IGPlus_TI_PubLate > 0.0 || IGPlus_TI_PubOff != vect(0,0,0) || Mover(Base) != None)
+		Move = Step;
+	IGPlus_TI_PubT += Move;
+	IGPlus_TI_PubT -= 1024.0 * float(int(IGPlus_TI_PubT / 1024.0));
+	IGPlus_TI_PubLoc = Spot + IGPlus_TI_PubOff;
+	IGPlus_TI_PubTS = TS;
+	IGPlus_TI_PubTick = zzUTPure.IGPlus_GlobalTick;
+	if (IGPlus_TI_PubLate > 0.0)
+		IGPlus_TI_PubTick -= 2;
+	IGPlus_NetTick = byte(IGPlus_TI_PubTick & 255);
+	IGPlus_NetLoc = IGPlus_TI_LocWhole(IGPlus_TI_WireLoc(IGPlus_TI_PubLoc));
+	IGPlus_NetLocFrac = IGPlus_TI_LocFrac(IGPlus_TI_WireLoc(IGPlus_TI_PubLoc));
+	if (IGPlus_TI_bPubAir)
+		IGPlus_NetLocFrac = IGPlus_NetLocFrac | 64;
+	IGPlus_NetMoveT = IGPlus_TI_MoveByte(IGPlus_TI_PubT);
+}
+
 event ServerTick(float DeltaTime) {
 	AverageServerDeltaTime = (AverageServerDeltaTime*99 + DeltaTime) * 0.01;
 	if (IGPlus_bTlocPassing)
@@ -14705,15 +14873,7 @@ event ServerTick(float DeltaTime) {
 	// of the next life gives a stamp at once, as it gives a snapshot.
 	if (IGPlus_EnableTickInterp && zzUTPure != None) {
 		IGPlus_TI_ServerTick = zzUTPure.IGPlus_GlobalTick;
-		if (CurrentTimeStamp > IGPlus_TI_MoveTS && Health > 0 && IsInState('Dying') == false) {
-			IGPlus_TI_MoveTS = CurrentTimeStamp;
-			IGPlus_NetTick = byte(zzUTPure.IGPlus_GlobalTick & 255);
-			IGPlus_NetLoc = IGPlus_TI_LocWhole(IGPlus_TI_WireLoc(Location));
-			IGPlus_NetLocFrac = IGPlus_TI_LocFrac(IGPlus_TI_WireLoc(Location));
-			if (Physics == PHYS_Falling)
-				IGPlus_NetLocFrac = IGPlus_NetLocFrac | 64;
-			IGPlus_NetMoveT = IGPlus_TI_MoveByte(CurrentTimeStamp);
-		}
+		IGPlus_TI_Publish(DeltaTime);
 	}
 	IGPlus_ProcessRemoteMovement();
 	xxRememberPosition();
@@ -17681,8 +17841,6 @@ simulated function IGPlus_TI_Rebase() {
 		P.IGPlus_ShownPaceTick -= Shift;
 		if (P.IGPlus_TI_Over > 0.0)
 			P.IGPlus_TI_OverTick -= Shift;
-		P.IGPlus_TI_EaseTa -= Shift;
-		P.IGPlus_TI_EaseTb -= Shift;
 	}
 }
 // A tick position as the whole number it stands for, for a log line.
@@ -19056,43 +19214,6 @@ simulated function IGPlus_TI_AnimAfter(float Delay) {
 // pawn is parked outside the map between frames, as for Location Offset Fix,
 // and is drawn here. An update is a new tick stamp. Its spot is IGPlus_NetLoc,
 // the one the server's snapshot of that tick has.
-// An update came in (tick Full, Delta ticks after the newest one we had) while
-// this player was drawn past that one: the end of a stall the carry covered.
-// The carried spot is eased out from here. Not when the server held them, on
-// a lift, across a teleport, after a run on, or when it was our own download
-// that was late (the server has no gap in their snapshots then).
-simulated function IGPlus_TI_EaseBegin(int Full, int Delta, float TickLen) {
-	local int A;
-	local float E0;
-	local vector LocB;
-
-	if (IGPlus_TI_Num == 0 || bHidden)
-		return;
-	if (IGPlus_TI_bDrawnPast == false || IGPlus_TI_bDrawnHeld || IGPlus_TI_Over > 0.0 || IGPlus_TI_bRunOn
-		|| (IGPlus_TI_DrawnSpan & IGPLUS_TI_SPAN_ALL) != 0)
-		return;
-	if (IGPlus_TI_EaseIsGap(Delta) == false || float(Delta) > IGPLUS_TI_MAX_CARRY || float(Delta) * TickLen > IGPLUS_TI_CARRY_SEC)
-		return;
-	A = (IGPlus_TI_Head - 1) & 31;
-	if (Mover(IGPlus_TI_Base[A]) != None || Mover(Base) != None)
-		return;
-	LocB = IGPlus_TI_LocJoin(IGPlus_NetLoc, IGPlus_NetLocFrac);
-	if (IGPlus_TI_IsJump(IGPlus_TI_Loc[A], LocB, Delta, TickLen))
-		return;
-	IGPlus_TI_EaseTa = IGPlus_TI_Tick[A];
-	IGPlus_TI_EaseTb = Full;
-	IGPlus_TI_EaseLoc = IGPlus_TI_Loc[A];
-	IGPlus_TI_EaseVel = IGPlus_TI_Vel[A];
-	IGPlus_TI_EaseAir = IGPlus_TI_Air[A];
-	// The share falls from the drawn moment, to the half tick after it.
-	IGPlus_TI_EaseCode = 64 | (Clamp(int((float(Full) - IGPlus_TI_DrawnR) * 2.0), 0, 31) << 8);
-	if (IGPlus_TI_GravZ == 0.0)
-		IGPlus_TI_GravZ = Level.ZoneGravity.Z;
-	E0 = float(Full) - IGPlus_TI_EaseLead(IGPlus_TI_EaseCode);
-	IGPlus_TI_EaseOff = IGPlus_TI_EaseGap(self, IGPlus_TI_EaseLoc, IGPlus_TI_EaseVel, IGPlus_TI_EaseAir != 0, IGPlus_TI_GravZ,
-		default.CollisionHeight, LocB, E0 - float(IGPlus_TI_EaseTa), Delta, IGPlus_TI_CarryTickLen(TickLen), default.CollisionRadius);
-}
-
 // The tick length a carry runs with: the server's, sent to our own client.
 simulated function float IGPlus_TI_CarryTickLen(float TickLen) {
 	local bbPlayer LP;
@@ -19101,33 +19222,6 @@ simulated function float IGPlus_TI_CarryTickLen(float TickLen) {
 	if (LP != None && LP.IGPlus_TI_CarryLen > 0.0)
 		return LP.IGPlus_TI_CarryLen;
 	return TickLen;
-}
-
-// Is the ease still the one the server finds for the drawn moment? It ends
-// when it has run out, when the player is past their newest update again (a
-// shot's report has no room for it then), and when a newer stall or a
-// teleport lies at or before the drawn moment.
-simulated function bool IGPlus_TI_EaseKeep(float TickLen) {
-	local int i, A, B;
-
-	if (IGPlus_TI_Num <= 1 || IGPlus_TI_bDrawnPast
-		|| IGPlus_TI_DrawnR >= float(IGPlus_TI_EaseTb) - IGPlus_TI_EaseLead(IGPlus_TI_EaseCode) + IGPLUS_TI_EASE_TICKS) {
-		IGPlus_TI_EaseCode = 0;
-		return false;
-	}
-	for (i = IGPlus_TI_Num - 1; i > 0; i--) {
-		B = (IGPlus_TI_Head - IGPlus_TI_Num + i) & 31;
-		A = (B - 1) & 31;
-		if (IGPlus_TI_Tick[B] <= IGPlus_TI_EaseTb)
-			break;
-		if (float(IGPlus_TI_Tick[A]) <= IGPlus_TI_DrawnR
-			&& (IGPlus_TI_EaseIsGap(IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A])
-				|| IGPlus_TI_IsJump(IGPlus_TI_Loc[A], IGPlus_TI_Loc[B], IGPlus_TI_Tick[B] - IGPlus_TI_Tick[A], TickLen))) {
-			IGPlus_TI_EaseCode = 0;
-			return false;
-		}
-	}
-	return true;
 }
 
 simulated function IGPlus_TI_After(float DeltaTime) {
@@ -19175,7 +19269,6 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 				IGPlus_TI_Gap += (float(Delta) - IGPlus_TI_Gap) * IGPLUS_TI_GAP_RISE;
 			else
 				IGPlus_TI_Gap += (float(Delta) - IGPlus_TI_Gap) * 0.02;
-			IGPlus_TI_EaseBegin(Full, Delta, TickLen);
 		}
 		IGPlus_TI_bHasByte = true;
 		IGPlus_TI_LastByte = IGPlus_NetTick;
@@ -19252,8 +19345,6 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 	IGPlus_TI_bStopped = IGPlus_TI_bDrawnHeld || IGPlus_TI_Over >= IGPLUS_TI_RUN_ON_SEC;
 	IGPlus_TI_DrawnDuck = IGPlus_TI_DuckAt(IGPlus_TI_DrawnR);
 	IGPlus_TI_DrawnSpan = IGPlus_TI_SpanAt(IGPlus_TI_DrawnR);
-	if (IGPlus_TI_EaseCode != 0 && IGPlus_TI_EaseKeep(TickLen))
-		IGPlus_TI_DrawnSpan = IGPlus_TI_DrawnSpan | IGPlus_TI_EaseCode;
 	// No tick number of the server as new as the drawn moment: our own
 	// download is late, and everyone on this screen is past their newest update.
 	if (IGPlus_TI_bDrawnPast && float(LP.IGPlus_TI_SeenTick - LP.IGPlus_TI_TickBase) <= IGPlus_TI_DrawnR)
@@ -19263,20 +19354,11 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 		IGPlus_TI_Over = 0.0;
 		IGPlus_TI_bRunOn = false;
 		IGPlus_TI_RunOff = vect(0,0,0);
-		IGPlus_TI_EaseCode = 0;
 	}
 	// With no update to draw from (hidden, or the first one after a respawn
 	// is still on its way) the pawn stays parked outside the map.
 	if (IGPlus_TI_Num > 0) {
 		TISpot = IGPlus_TI_SamplePaced(TickLen);
-		if (IGPlus_TI_EaseCode != 0) {
-			if (IGPlus_TI_DrawnR < float(IGPlus_TI_EaseTb) - IGPlus_TI_EaseLead(IGPlus_TI_EaseCode))
-				TISpot = IGPlus_TI_CarrySpot(self, IGPlus_TI_EaseLoc, IGPlus_TI_EaseVel,
-					IGPlus_TI_CarryTicks(IGPlus_TI_DrawnR - float(IGPlus_TI_EaseTa), false) * IGPlus_TI_CarryTickLen(TickLen),
-					IGPlus_TI_EaseAir != 0, IGPlus_TI_GravZ, default.CollisionHeight, default.CollisionRadius);
-			else
-				TISpot += IGPlus_TI_EaseShare(IGPlus_TI_DrawnR, float(IGPlus_TI_EaseTb) - IGPlus_TI_EaseLead(IGPlus_TI_EaseCode)) * IGPlus_TI_EaseOff;
-		}
 		TISpot.Z += IGPlus_TI_LiftShift(LP, TickLen);
 		if (IGPlus_TI_Over > 0.0) {
 			// The run on: one step a frame from where the last one left the
