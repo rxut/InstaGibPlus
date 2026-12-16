@@ -1172,7 +1172,7 @@ var float IGPlus_TI_PubMoveTS;       // the server time of our last tick with a 
 var float IGPlus_TI_StallGap, IGPlus_TI_StallOff, IGPlus_TI_StallBack; // the stall going on, for its [STALL] line
 var bool IGPlus_TI_bStallDodge;
 var int IGPlus_TI_StallHits;
-var Teleporter IGPlus_TI_Pad;         // the last swJumpPad a guess met (IGPlus_TI_PadPush), and where it throws to
+var Teleporter IGPlus_TI_Pad;         // the last swJumpPad a guess met (IGPlus_TI_Launch), and where it throws to
 var Actor IGPlus_TI_PadTarget;
 // Server: our velocity in that tick's snapshot (UTPlusDummy.Tick), so after
 // a push in that tick too. Sent with every pawn, in a value of its own: the
