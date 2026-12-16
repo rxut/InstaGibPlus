@@ -1169,7 +1169,9 @@ var float IGPlus_TI_PubT, IGPlus_TI_PubPrevDelta;
 var float IGPlus_TI_PubLate;         // how late our newest move is, while the spot is a guess. 0: it is our own
 var float IGPlus_TI_PubTS;           // the server time of that tick
 var float IGPlus_TI_PubMoveTS;       // the server time of our last tick with a move
-var float IGPlus_TI_StallGap, IGPlus_TI_StallOff; // the stall going on, for its [STALL] line
+var float IGPlus_TI_StallGap, IGPlus_TI_StallOff, IGPlus_TI_StallBack; // the stall going on, for its [STALL] line
+var bool IGPlus_TI_bStallDodge;
+var int IGPlus_TI_StallHits;
 var Teleporter IGPlus_TI_Pad;         // the last swJumpPad a guess met (IGPlus_TI_PadPush), and where it throws to
 var Actor IGPlus_TI_PadTarget;
 // Server: our velocity in that tick's snapshot (UTPlusDummy.Tick), so after
@@ -14519,6 +14521,8 @@ function TakeDamage( int Damage, Pawn InstigatedBy, Vector HitLocation,
 		ServerAddMomentum(momentum);
 	}
 	Health -= actualDamage;
+	if (IGPlus_TI_PubLate > 0.0 && actualDamage > 0 && InstigatedBy != None && InstigatedBy != self)
+		IGPlus_TI_StallHits++;
 
 	IGPlus_DamageEvent_SaveHealth();
 
@@ -14736,19 +14740,30 @@ function vector IGPlus_TI_Ahead(float T) {
 	return L;
 }
 
-// Server, a tick with a move while we are late: one line for a stall of 100 ms
-// and more, once we are on time again. Its longest gap between two moves, and
-// how far off the spot we were drawn at was at most.
+// Server, a tick with a move while we are late.
 function IGPlus_TI_NoteStall() {
+	if (IGPlus_TI_StallGap == 0.0)
+		IGPlus_TI_StallBack = Level.TimeSeconds;
 	IGPlus_TI_StallGap = FMax(IGPlus_TI_StallGap, Level.TimeSeconds - IGPlus_TI_PubMoveTS);
 	IGPlus_TI_StallOff = FMax(IGPlus_TI_StallOff, VSize(IGPlus_TI_PubOff));
-	if (IGPlus_TI_PubLate > 0.0)
-		return;
+	if (IGPlus_TI_PubLate <= 0.0)
+		IGPlus_TI_LogStall();
+}
+
+// Server: we are on time again, or died late. One line for a stall of 100 ms
+// and more: its longest gap between two moves, the time from the first move
+// back until we were on time, how far off the spot we were drawn at was at
+// most, if we dodged and how often we were hit in it.
+function IGPlus_TI_LogStall() {
 	if (IGPlus_TI_StallGap >= 0.1 * Level.TimeDilation)
 		IGPlus_EventLog("[STALL]"@PlayerReplicationInfo.PlayerName@"gapMs="$int(1000.0 * IGPlus_TI_StallGap / Level.TimeDilation)
-			@"off="$int(IGPlus_TI_StallOff)@"speed="$int(VSize(Velocity))@"ping="$PlayerReplicationInfo.Ping);
+			@"backMs="$int(1000.0 * (Level.TimeSeconds - IGPlus_TI_StallBack) / Level.TimeDilation)
+			@"off="$int(IGPlus_TI_StallOff)@"dodged="$IGPlus_TI_bStallDodge@"hits="$IGPlus_TI_StallHits@"died="$(Health <= 0)
+			@"speed="$int(VSize(Velocity))@"ping="$PlayerReplicationInfo.Ping);
 	IGPlus_TI_StallGap = 0.0;
 	IGPlus_TI_StallOff = 0.0;
+	IGPlus_TI_bStallDodge = false;
+	IGPlus_TI_StallHits = 0;
 }
 
 // Server, every tick (Tick Interpolation): the spot the other screens draw us
@@ -14763,11 +14778,12 @@ function IGPlus_TI_Publish(float DeltaTime) {
 	local float TS, Step, Move, Ago;
 
 	if (Health <= 0 || IsInState('Dying')) {
-		IGPlus_TI_PubLate = 0.0;
+		if (IGPlus_TI_PubLate > 0.0) {
+			IGPlus_TI_PubLate = 0.0;
+			IGPlus_TI_NoteStall();
+		}
 		IGPlus_TI_PubOff = vect(0,0,0);
 		IGPlus_TI_PubTick = 0;
-		IGPlus_TI_StallGap = 0.0;
-		IGPlus_TI_StallOff = 0.0;
 		return;
 	}
 	Ago = DeltaTime + IGPlus_TI_PubPrevDelta;
@@ -15379,6 +15395,7 @@ ignores SeePlayer, HearNoise, Bump;
 		PlayDodge(DodgeMove);
 		DodgeDir = DODGE_Active;
 		bDodging = true;
+		IGPlus_TI_bStallDodge = IGPlus_TI_bStallDodge || IGPlus_TI_PubLate > 0.0;
 		SetPhysics(PHYS_Falling);
 		IGPlus_MoveDebug("Dodge done"@DodgeMove);
 		if (Settings.bDebugMovement && Level.NetMode == NM_Client && bUpdating == false)
