@@ -14695,14 +14695,15 @@ function vector IGPlus_TI_Ahead(float T) {
 	bAir = Physics == PHYS_Falling;
 	Wide = vect(1,1,0) * default.CollisionRadius;
 	Tall = vect(0,0,1) * default.CollisionHeight;
-	for (T = FMin(T, IGPLUS_TI_GUESS_SEC); T > 0.0; T -= 0.04) {
+	for (T = FMin(T, IGPLUS_TI_GUESS_SEC); T > 0.0; T -= FMax(D, 0.005)) {
 		D = FMin(T, 0.04);
 		if (bAir) {
 			To = L + V * D + 0.5 * Region.Zone.ZoneGravity * D * D;
 			V += Region.Zone.ZoneGravity * D;
 			if (Trace(HL, HN, To, L, false, Wide + Tall) != None) {
-				To = HL;
 				if (HN.Z >= 0.7) {
+					// (A landing or a kick is the end of this step, not of its time.)
+					D *= VSize(HL - L) / FMax(VSize(To - L), 1.0);
 					bAir = false;
 					V.Z = 0.0;
 					Run = FMin(VSize(V), GroundSpeed);
@@ -14712,6 +14713,7 @@ function vector IGPlus_TI_Ahead(float T) {
 						V *= JumpEndVelocity;
 				} else
 					V -= HN * FMin(V dot HN, 0.0);
+				To = HL;
 			}
 		} else {
 			V = Normal(V) * FMin(VSize(V) + AccelRate * D, Run);
@@ -14729,6 +14731,7 @@ function vector IGPlus_TI_Ahead(float T) {
 			if (A == Thrown || IGPlus_TI_Launch(A, HL, V) == false)
 				continue;
 			Thrown = A;
+			D *= VSize(HL - L) / FMax(VSize(To - L), 1.0);
 			To = HL;
 			bAir = true;
 			break;
@@ -14820,8 +14823,8 @@ function IGPlus_TI_Publish(float DeltaTime) {
 		IGPlus_TI_PubVel = Velocity;
 		IGPlus_TI_bPubAir = Physics == PHYS_Falling;
 	}
-	// The last spot was a guess, or held moves ran all at once (Adaptive Buffering, a burst).
-	if (bMoved && IGPlus_TI_PubTick != 0 && (bLate || Move - Step > 3.0 * AverageServerDeltaTime))
+	// The last spot was a guess.
+	if (bMoved && IGPlus_TI_PubTick != 0 && bLate)
 		IGPlus_TI_PubOff = Shown - Spot;
 	if (bMoved) {
 		if (bLate)
