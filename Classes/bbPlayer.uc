@@ -14758,7 +14758,8 @@ function IGPlus_TI_NoteStall() {
 // back until we were on time, how far off the spot we were drawn at was at
 // most, if we dodged and how often we were hit in it.
 function IGPlus_TI_LogStall() {
-	if (IGPlus_TI_StallGap >= 0.1 * Level.TimeDilation)
+	// (Standing still a client sends a move every 0.1 s: no stall.)
+	if (IGPlus_TI_StallGap >= 0.1 * Level.TimeDilation && (Velocity != vect(0,0,0) || IGPlus_TI_StallOff > 0.0 || IGPlus_TI_StallHits > 0))
 		IGPlus_EventLog("[STALL]"@PlayerReplicationInfo.PlayerName@"gapMs="$int(1000.0 * IGPlus_TI_StallGap / Level.TimeDilation)
 			@"backMs="$int(1000.0 * (Level.TimeSeconds - IGPlus_TI_StallBack) / Level.TimeDilation)
 			@"off="$int(IGPlus_TI_StallOff)@"dodged="$IGPlus_TI_bStallDodge@"hits="$IGPlus_TI_StallHits@"died="$(Health <= 0)
@@ -14780,7 +14781,8 @@ function IGPlus_TI_Publish(float DeltaTime) {
 	local bool bMoved, bLate;
 	local float TS, Step, Move, Ago;
 
-	if (Health <= 0 || IsInState('Dying')) {
+	// (Nor in a pause: no moves come, and nobody is late.)
+	if (Health <= 0 || IsInState('Dying') || Level.Pauser != "") {
 		if (IGPlus_TI_PubLate > 0.0) {
 			IGPlus_TI_PubLate = 0.0;
 			IGPlus_TI_NoteStall();
