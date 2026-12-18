@@ -19437,7 +19437,7 @@ simulated function IGPlus_TI_After(float DeltaTime) {
 			bCollideWorld = true;
 		}
 		IGPlus_TI_GravZ = Region.Zone.ZoneGravity.Z;
-	} else if (VSize(Location - IGPlus_LocationOffsetFix_SafeLocation) > 1.0) {
+	} else if (bHidden == false && VSize(Location - IGPlus_LocationOffsetFix_SafeLocation) > 1.0) {
 		// An update of the engine's own has moved the pawn back into the map.
 		bCollideWorld = false;
 		SetLocation(IGPlus_LocationOffsetFix_SafeLocation);
@@ -19607,6 +19607,13 @@ simulated function IGPlus_LocationOffsetFix_Before() {
 	// Tick Interpolation drew an earlier moment of the animation
 	// (IGPlus_TI_AnimAfter). The engine plays on from its own.
 	IGPlus_AnimRestore();
+
+	// A dead player is hidden and stays in the map where the last frame drew them:
+	// their death cry follows the pawn. IGPlus_TI_After still runs for them.
+	if (bHidden && IGPlus_TI_Use()) {
+		IGPlus_TI_bPlacePending = true;
+		return;
+	}
 
 	if (IGPlus_LocationOffsetFix_CollisionDummy == none)
 		IGPlus_LocationOffsetFix_SpawnCollisionDummy();
