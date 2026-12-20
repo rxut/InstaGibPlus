@@ -12505,11 +12505,11 @@ function xxReplicateMove(
 		&& (bFire != 0 || bAltFire != 0 || bJustFired || bJustAltFired)
 	) {
 		PSARealView = ViewRotation;
-		// A rifle shot leaves with the view the last frame drew, where the
-		// player aimed: this frame's mouse movement is not on the screen yet,
-		// and the target stands where that frame drew it. Other weapons keep
-		// the move's view.
-		if (ST_SuperShockRifle(Weapon) != none || ST_SniperRifle(Weapon) != none || SDOM_ShockRifle(Weapon) != none) {
+		// A rifle or shock rifle shot leaves with the view the last frame drew,
+		// where the player aimed: this frame's mouse movement is not on the
+		// screen yet, and the target or our ball stands where that frame drew
+		// it. Other weapons keep the move's view.
+		if (ST_SuperShockRifle(Weapon) != none || ST_SniperRifle(Weapon) != none || ST_ShockRifle(Weapon) != none) {
 			bDrawnView = true;
 			ViewRotation = IGPlus_DrawnView;
 		}
