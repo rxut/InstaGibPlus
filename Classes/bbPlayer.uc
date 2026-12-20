@@ -14332,8 +14332,8 @@ function IGPlus_TI_NoteStall() {
 // back until we were on time, how far off the spot we were drawn at was at
 // most, if we dodged and how often we were hit in it.
 function IGPlus_TI_LogStall() {
-	// (Standing still a client sends a move every 0.1 s: no stall.)
-	if (IGPlus_TI_StallGap >= 0.1 * Level.TimeDilation && (Velocity != vect(0,0,0) || IGPlus_TI_StallOff > 0.0 || IGPlus_TI_StallHits > 0))
+	// (Standing still a client sends a move every 0.1 s, a few uu off: no stall.)
+	if (IGPlus_TI_StallGap >= 0.1 * Level.TimeDilation && (VSize(Velocity) > 10.0 || IGPlus_TI_StallOff > 6.0 || IGPlus_TI_StallHits > 0))
 		IGPlus_EventLog("[STALL]"@PlayerReplicationInfo.PlayerName@"gapMs="$int(1000.0 * IGPlus_TI_StallGap / Level.TimeDilation)
 			@"backMs="$int(1000.0 * (Level.TimeSeconds - IGPlus_TI_StallBack) / Level.TimeDilation)
 			@"off="$int(IGPlus_TI_StallOff)@"dodged="$IGPlus_TI_bStallDodge@"hits="$IGPlus_TI_StallHits@"died="$(Health <= 0)
@@ -23698,8 +23698,8 @@ function DoJump( optional float F )
 		SetPhysics(PHYS_Falling);
 		IGPlus_MoveDebug("Jump done");
 	}
-	else
-		IGPlus_MoveDebug("Jump refused");
+	else if (Physics != PHYS_Falling)
+		IGPlus_MoveDebug("Jump refused"); // a press in the air is no news
 }
 
 function PlayInAir() {
