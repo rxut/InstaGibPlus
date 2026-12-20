@@ -12467,7 +12467,7 @@ function xxReplicateMove(
 	local bool bForceAltTap;
 	local bool bDetLocalShot;
 	local bool bDetReplayedTap;
-	local rotator PSARealView, PSAAimView, ShotView;
+	local rotator PSARealView, PSAAimView, ShotView, LiveView;
 	local bool bPSAAimFix, bDrawnView;
 	local int TlocAction;
 	local ST_TranslocatorTarget TlocDisc;
@@ -12499,17 +12499,23 @@ function xxReplicateMove(
 		&& IGPlus_FindDetSupportedWeapon(Weapon) != none)
 		IGPlus_ShotEaseToCamera();
 
-	// A shot leaves with the view the last frame drew, where the player aimed:
-	// this frame's mouse movement is not on the screen yet. Not on a dodge's
-	// first frame, where the server turns the dodge with the move's view.
+	// Not on a dodge's first frame, where the server turns the dodge with the
+	// move's view.
 	if ((DodgeMove <= DODGE_None || DodgeMove >= DODGE_Active)
 		&& (bFire != 0 || bAltFire != 0 || bJustFired || bJustAltFired)
 	) {
-		bDrawnView = true;
 		PSARealView = ViewRotation;
-		ViewRotation = IGPlus_DrawnView;
-		// Push-Safe Aim: while the camera still eases after a correction, shots
-		// leave from the real position; aim them through the crosshair point.
+		// A rifle shot leaves with the view the last frame drew, where the
+		// player aimed: this frame's mouse movement is not on the screen yet,
+		// and the target stands where that frame drew it. Other weapons keep
+		// the move's view.
+		if (ST_SuperShockRifle(Weapon) != none || ST_SniperRifle(Weapon) != none || SDOM_ShockRifle(Weapon) != none) {
+			bDrawnView = true;
+			ViewRotation = IGPlus_DrawnView;
+		}
+		// Push-Safe Aim, every weapon: while the camera still eases after a
+		// correction, shots leave from the real position; aim them through the
+		// crosshair point.
 		if (IGPlus_PushSafeAim
 			&& ((IGPlus_CameraCorrectionOffset != vect(0,0,0) && Settings.bCameraCorrectionSmoothing)
 				|| IGPlus_LiftExitCamOffset != vect(0,0,0) || IGPlus_PushCamOffset != vect(0,0,0))
@@ -12584,7 +12590,7 @@ function xxReplicateMove(
 		}
 	}
 
-	if (bDrawnView)
+	if (bDrawnView || bPSAAimFix)
 		ViewRotation = PSARealView;
 
 	// Deterministic translocator: decide now, before the merge, so an action
@@ -12800,8 +12806,16 @@ function xxReplicateMove(
 		// reports the one of the player nearest our line of sight, for the
 		// weapons that have no trace here or trace later in the tick.
 		AimTarget = None;
-		if ((bDetLocalShot && IGPlus_PRTShotR > 0.0) == false)
-			AimTarget = IGPlus_TI_AimTarget();
+		if ((bDetLocalShot && IGPlus_PRTShotR > 0.0) == false) {
+			// A shot's report: the player nearest the line the shot left on.
+			if (bDetLocalShot && bDrawnView) {
+				LiveView = ViewRotation;
+				ViewRotation = ShotView;
+				AimTarget = IGPlus_TI_AimTarget();
+				ViewRotation = LiveView;
+			} else
+				AimTarget = IGPlus_TI_AimTarget();
+		}
 		if (bDetLocalShot && IGPlus_PRTShotR > 0.0)
 			NewMove.IGPlus_PRTData = IGPlus_TI_Pack(IGPlus_PRTShotR, IGPlus_bPRTShotPast, IGPlus_bPRTShotHeld, IGPlus_PRTShotDelay, IGPlus_PRTShotSpan);
 		else if (AimTarget != None)
@@ -12826,7 +12840,7 @@ function xxReplicateMove(
 	IGPlus_PRTShotSpan = 0;
 	// Only the shot frame's move (a single frame) carries the shot's view, so
 	// nothing else (dodges, other weapons) sees it.
-	if (bDrawnView && bDetLocalShot)
+	if ((bDrawnView || bPSAAimFix) && bDetLocalShot)
 		NewMove.IGPlus_SavedViewRotation = ShotView;
 	NewMove.IGPlus_SavedLocation = Location;
 	NewMove.IGPlus_SavedVelocity = Velocity;
