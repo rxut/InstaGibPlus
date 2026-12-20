@@ -445,6 +445,7 @@ var bool IGPlus_AdjustLocationOverride;
 var vector IGPlus_CameraCorrectionOffset;  // camera lag behind the corrected position
 var vector IGPlus_CameraCorrectionApplied; // part of it used this frame, after wall clipping
 var vector IGPlus_CameraOffsetDrawn;       // the same, kept until the next frame's view (Push-Safe Aim)
+var rotator IGPlus_DrawnView;              // the view the last frame drew, a shot's aim (xxReplicateMove)
 var vector IGPlus_LiftExitCamOffset;        // camera lag after leaving a moving lift (always eased)
 var vector IGPlus_PushCamOffset;            // camera lag after a push our client couldn't predict (always eased)
 var bool IGPlus_CAPDodging;                // client: the server was in a dodge at the last correction
@@ -12466,8 +12467,8 @@ function xxReplicateMove(
 	local bool bForceAltTap;
 	local bool bDetLocalShot;
 	local bool bDetReplayedTap;
-	local rotator PSARealView, PSAAimView;
-	local bool bPSAAimFix;
+	local rotator PSARealView, PSAAimView, ShotView;
+	local bool bPSAAimFix, bDrawnView;
 	local int TlocAction;
 	local ST_TranslocatorTarget TlocDisc;
 	local bbPlayer AimTarget;
@@ -12498,18 +12499,26 @@ function xxReplicateMove(
 		&& IGPlus_FindDetSupportedWeapon(Weapon) != none)
 		IGPlus_ShotEaseToCamera();
 
-	// Push-Safe Aim: while the camera still eases after a correction, shots
-	// leave from the real position; aim them through the crosshair point.
-	if (IGPlus_PushSafeAim
-		&& ((IGPlus_CameraCorrectionOffset != vect(0,0,0) && Settings.bCameraCorrectionSmoothing)
-			|| IGPlus_LiftExitCamOffset != vect(0,0,0) || IGPlus_PushCamOffset != vect(0,0,0))
-		&& (DodgeMove <= DODGE_None || DodgeMove >= DODGE_Active)
+	// A shot leaves with the view the last frame drew, where the player aimed:
+	// this frame's mouse movement is not on the screen yet. Not on a dodge's
+	// first frame, where the server turns the dodge with the move's view.
+	if ((DodgeMove <= DODGE_None || DodgeMove >= DODGE_Active)
 		&& (bFire != 0 || bAltFire != 0 || bJustFired || bJustAltFired)
 	) {
+		bDrawnView = true;
 		PSARealView = ViewRotation;
-		bPSAAimFix = IGPlus_PSAAimView(PSAAimView);
-		if (bPSAAimFix)
-			ViewRotation = PSAAimView;
+		ViewRotation = IGPlus_DrawnView;
+		// Push-Safe Aim: while the camera still eases after a correction, shots
+		// leave from the real position; aim them through the crosshair point.
+		if (IGPlus_PushSafeAim
+			&& ((IGPlus_CameraCorrectionOffset != vect(0,0,0) && Settings.bCameraCorrectionSmoothing)
+				|| IGPlus_LiftExitCamOffset != vect(0,0,0) || IGPlus_PushCamOffset != vect(0,0,0))
+		) {
+			bPSAAimFix = IGPlus_PSAAimView(PSAAimView);
+			if (bPSAAimFix)
+				ViewRotation = PSAAimView;
+		}
+		ShotView = ViewRotation;
 	}
 
 	// Predict per slice, gated on readiness only (input-rep predicts per node).
@@ -12575,7 +12584,7 @@ function xxReplicateMove(
 		}
 	}
 
-	if (bPSAAimFix)
+	if (bDrawnView)
 		ViewRotation = PSARealView;
 
 	// Deterministic translocator: decide now, before the merge, so an action
@@ -12815,10 +12824,10 @@ function xxReplicateMove(
 	IGPlus_bPRTShotHeld = false;
 	IGPlus_PRTShotDelay = 0.0;
 	IGPlus_PRTShotSpan = 0;
-	// Only the shot frame's move (a single frame) carries the aimed view, so
+	// Only the shot frame's move (a single frame) carries the shot's view, so
 	// nothing else (dodges, other weapons) sees it.
-	if (bPSAAimFix && bDetLocalShot)
-		NewMove.IGPlus_SavedViewRotation = PSAAimView;
+	if (bDrawnView && bDetLocalShot)
+		NewMove.IGPlus_SavedViewRotation = ShotView;
 	NewMove.IGPlus_SavedLocation = Location;
 	NewMove.IGPlus_SavedVelocity = Velocity;
 
@@ -16491,6 +16500,8 @@ function xxPlayerTickEvents(float DeltaTime)
 	NetStatsElem.FrameTime = DeltaTime / Level.TimeDilation;
 
 	if (Role == ROLE_AutonomousProxy) {
+		// Before this frame's input turns the view.
+		IGPlus_DrawnView = ViewRotation;
 		IGPlus_CameraCorrectionDecay(DeltaTime);
 		if (bDrawDebugData && CurrentTime >= IGPlus_SkipNextLine) {
 			if (IGPlus_SkipNextLine > 0.0 && IGPlus_SkipGlides > 0)
