@@ -571,12 +571,11 @@ var int IGPlus_KickCount;          // client: launches made, 2 bits. Server: the
 var Actor IGPlus_LiveLaunchA;      // client: launched us this frame (NN_Kicker, NN_swJumpPad)
 var Actor IGPlus_ReplayLaunchA;    // client: launched us in the replay running now
 const IGPLUS_KICK_RIM = 10.0;       // how far outside a kicker or pad the server still follows the client, units
-// Thrown by a kicker, jump pad or any launch, until we land: the air pose is
-// the jump's own (IGPlus_PlayThrownAir), not stock PlayInAir's 2 s blend into
-// the crouched sidestep. A throw lasts long enough for that half-done blend to
-// show the whole way: legs striding sideways under a body facing the aim.
+// Thrown by a kicker, jump pad or any launch, or in a long fall, until we land:
+// the air pose is the jump's own (IGPlus_PlayThrownAir), not stock PlayInAir's
+// 2 s blend into the crouched sidestep. A long flight shows that half-done blend
+// the whole way: legs striding sideways under a body facing the aim.
 var bool IGPlus_bThrown;
-const IGPLUS_THROWN_VZ = 500.0;
 var bool IGPlus_bTlocPassing; // server: not blocking players after a translocate, until clear of them
 var bool IGPlus_NotifiedTranslocate;
 // Server: [DET-TLOC] log lines (deterministic translocator disagreements).
@@ -1904,16 +1903,17 @@ simulated function Touch( actor Other )
 		bForcePacketSplit = true;
 	if (Other.IsA('Teleporter'))
 		IgnoreZChangeTicks = 2;
-	IGPlus_NoteThrow(Other);
 	Super.Touch(Other);
 }
 
-// A kicker or jump pad is about to throw us. The server's animation is the one
-// other players see; our own client plays the same for itself.
-simulated function IGPlus_NoteThrow(Actor A) {
-	if (Role != ROLE_Authority && Role != ROLE_AutonomousProxy)
+// Rising faster than a jump and a dodge together can push us (a kicker, a pad,
+// a hammer or rocket jump, a knockback), or falling longer than stock's 0.7 s
+// jump pose lasts (PlayInAir's TweenTime). The server's animation is the one
+// other players see. Our own client plays the same for itself.
+function IGPlus_ThrowCheck() {
+	if (IGPlus_bThrown || Physics != PHYS_Falling)
 		return;
-	if (A == None || (A.IsA('Kicker') == false && InStr(Caps(string(A.Class.Name)), "JUMPPAD") < 0))
+	if (Velocity.Z <= JumpZ + DodgeSpeedZ && Velocity.Z >= 0.7 * Region.Zone.ZoneGravity.Z)
 		return;
 	IGPlus_bThrown = true;
 	// a dodge or jump already blending into the crouched sidestep
@@ -1928,10 +1928,8 @@ simulated function IGPlus_PlayThrownAir() {
 		Seq = 'JumpSmFr';
 	else
 		Seq = 'JumpLgFr';
-	if (AnimSequence == Seq)
-		TweenAnim(Seq, 1.0); // held: the next AnimEnd comes later
-	else
-		TweenAnim(Seq, 0.35);
+	if (AnimSequence != Seq)
+		TweenAnim(Seq, 0.35); // stock PlayInAir's tween into a dodge pose
 }
 
 
@@ -7894,7 +7892,6 @@ function IGPlus_KickTake(vector StartLoc, int ClientKickCount) {
 	}
 	if (BestT != None) {
 		ClientDebugMessage("Pad launch taken from the client (server) gap="$BestGap);
-		IGPlus_NoteThrow(BestT);
 		BestT.PostTouch(self);
 		return;
 	}
@@ -7905,7 +7902,6 @@ function IGPlus_KickTake(vector StartLoc, int ClientKickCount) {
 	if (BestK.IGPlus_KickedLately(self, 1.0))
 		return;
 	ClientDebugMessage("Kick taken from the client (server) gap="$BestGap);
-	IGPlus_NoteThrow(BestK);
 	if (BestK.Event != '')
 		foreach AllActors(class'Actor', A, BestK.Event)
 			A.Trigger(self, Instigator);
@@ -14927,13 +14923,7 @@ function IGPlus_TI_Publish(float DeltaTime) {
 
 event ServerTick(float DeltaTime) {
 	AverageServerDeltaTime = (AverageServerDeltaTime*99 + DeltaTime) * 0.01;
-	// Rising faster than a jump (357) or dodge (210) can: a hammer or rocket
-	// jump, a knockback, a lift's push. Thrown, as off a kicker.
-	if (IGPlus_bThrown == false && Physics == PHYS_Falling && Velocity.Z > IGPLUS_THROWN_VZ) {
-		IGPlus_bThrown = true;
-		if (AnimSequence == 'DuckWlkL' || AnimSequence == 'DuckWlkS')
-			IGPlus_PlayThrownAir();
-	}
+	IGPlus_ThrowCheck();
 	if (IGPlus_bTlocPassing)
 		IGPlus_TlocPassCheck();
 	if (IGPlus_DbgBaseHeld != "" && Level.TimeSeconds != IGPlus_DbgBaseHeldTS)
@@ -16557,6 +16547,7 @@ function xxPlayerTickEvents(float DeltaTime)
 	NetStatsElem.FrameTime = DeltaTime / Level.TimeDilation;
 
 	if (Role == ROLE_AutonomousProxy) {
+		IGPlus_ThrowCheck();
 		// Before this frame's input turns the view.
 		IGPlus_DrawnView = ViewRotation;
 		IGPlus_CameraCorrectionDecay(DeltaTime);
