@@ -1170,6 +1170,9 @@ var byte IGPlus_NetMoveT;
 var vector IGPlus_TI_PubLoc, IGPlus_TI_PubVel, IGPlus_TI_PubOff;
 var bool IGPlus_TI_bPubAir;
 var int IGPlus_TI_PubTick;
+var float IGPlus_TI_StepOff;         // height left of a stair step they went down (IGPlus_TI_StepDown)
+var vector IGPlus_TI_StepLoc;        // where they were at the last published tick, and if they stood on the level
+var bool IGPlus_TI_bStepGround;
 var float IGPlus_TI_PubT, IGPlus_TI_PubPrevDelta;
 var float IGPlus_TI_PubLate;         // how late our newest move is, while the spot is a guess. 0: it is our own
 var float IGPlus_TI_PubTS;           // the server time of that tick
@@ -1419,6 +1422,7 @@ const IGPLUS_TI_CARRY_SEC = 0.2;     // and never for longer than this: the limi
 const IGPLUS_TI_RUN_ON_SEC = 0.4;    // seconds a player runs on past that carry on our screen only, then they stop
 const IGPLUS_TI_GUESS_SEC = 0.4;     // a late player is carried on for at most this long (IGPlus_TI_Ahead)
 const IGPLUS_TI_FADE_SPEED = 800.0;  // units a second a wrong guess is taken back with
+const IGPLUS_TI_STEP_SPEED = 200.0;  // units a second a step down is drawn with, at least (IGPlus_TI_StepDown)
 const IGPLUS_TI_STALL_TICKS = 4;     // ticks without a move from which the server carries a player on (IGPlus_TI_Publish)
 const IGPLUS_TI_SPAN_ALL = 32;       // in a shot's Span: our own download was late (IGPlus_TI_SpanFirst)
 const IGPLUS_TI_MT_UNIT = 0.0005;    // seconds in one step of IGPlus_NetMoveT
@@ -14344,6 +14348,16 @@ function IGPlus_TI_LogStall() {
 	IGPlus_TI_StallHits = 0;
 }
 
+// How far above the floor a player is still shown who went down stairs. The
+// server puts them down a step in one move, too fast to look smooth. Down is
+// how far this move took them down and Along how far it took them forward: no
+// floor they can walk on is that steep, so a ramp is left alone.
+static function float IGPlus_TI_StepDown(float Off, float Down, float Along, float MaxStep, float Step) {
+	if (Down > Along + 1.0 && Down <= MaxStep + 1.0)
+		Off = FMin(Off + Down, MaxStep);
+	return FMax(Off - FMax(IGPLUS_TI_STEP_SPEED, 20.0 * Off) * FMax(Step, 0.0), 0.0);
+}
+
 // Server, every tick (Tick Interpolation): the spot the other screens draw us
 // at, and the one shots test (UTPlusDummy takes it into its snapshot). While
 // our moves come in on time it is where we are. When none came for 4 ticks, and
@@ -14352,7 +14366,7 @@ function IGPlus_TI_LogStall() {
 // never moved by this.
 function IGPlus_TI_Publish(float DeltaTime) {
 	local vector Spot, Shown, Way, Fade, HL, HN;
-	local bool bMoved, bLate;
+	local bool bMoved, bLate, bGround;
 	local float TS, Step, Move, Ago;
 
 	// (Nor in a pause: no moves come, and nobody is late.)
@@ -14363,6 +14377,8 @@ function IGPlus_TI_Publish(float DeltaTime) {
 		}
 		IGPlus_TI_PubOff = vect(0,0,0);
 		IGPlus_TI_PubTick = 0;
+		IGPlus_TI_StepOff = 0.0;
+		IGPlus_TI_bStepGround = false;
 		return;
 	}
 	Ago = DeltaTime + IGPlus_TI_PubPrevDelta;
@@ -14399,6 +14415,15 @@ function IGPlus_TI_Publish(float DeltaTime) {
 		IGPlus_TI_PubVel = Velocity;
 		IGPlus_TI_bPubAir = Physics == PHYS_Falling;
 	}
+	// The same height goes to the screens and to the shots.
+	bGround = Physics == PHYS_Walking && Mover(Base) == None;
+	Way = IGPlus_TI_StepLoc - Location;
+	if (bGround == false || IGPlus_TI_bStepGround == false)
+		Way.Z = 0.0;
+	IGPlus_TI_StepOff = IGPlus_TI_StepDown(IGPlus_TI_StepOff, Way.Z, VSize(Way * vect(1,1,0)), MaxStepHeight, Step);
+	IGPlus_TI_StepLoc = Location;
+	IGPlus_TI_bStepGround = bGround;
+	Spot.Z += IGPlus_TI_StepOff;
 	// The last spot was a guess.
 	if (bMoved && IGPlus_TI_PubTick != 0 && bLate)
 		IGPlus_TI_PubOff = Shown - Spot;

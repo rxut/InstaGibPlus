@@ -646,6 +646,15 @@ function TestTickInterp() {
 		"TickInterp_a_delay_too_long_for_the_report_is_cut_off");
 	LogTestResult(class'bbPlayer'.static.IGPlus_TI_UnpackDelay(class'bbPlayer'.static.IGPlus_TI_Pack(70000.5)) == 0.0,
 		"TickInterp_a_report_without_a_delay_reads_as_none");
+	// A 16 unit step down is spread out. A step up, a ramp and a drop higher
+	// than a step are not touched.
+	LogTestResult(Abs(class'bbPlayer'.static.IGPlus_TI_StepDown(0.0, 16.0, 4.0, 25.0, 0.01) - 12.8) < 0.001
+		&& class'bbPlayer'.static.IGPlus_TI_StepDown(16.0, 16.0, 4.0, 25.0, 0.0) == 25.0
+		&& class'bbPlayer'.static.IGPlus_TI_StepDown(1.0, 0.0, 4.0, 25.0, 0.01) == 0.0
+		&& class'bbPlayer'.static.IGPlus_TI_StepDown(0.0, -16.0, 4.0, 25.0, 0.01) == 0.0
+		&& class'bbPlayer'.static.IGPlus_TI_StepDown(0.0, 4.0, 4.0, 25.0, 0.01) == 0.0
+		&& class'bbPlayer'.static.IGPlus_TI_StepDown(0.0, 40.0, 4.0, 25.0, 0.01) == 0.0,
+		"TI_step_down_is_spread_out");
 	// 25 units in one 10 ms tick is a fall at 2500 units a second.
 	LogTestResult(class'bbPlayer'.static.IGPlus_TI_IsJump(vect(0,0,0), vect(0,0,-25), 1, 0.01) == false,
 		"TickInterp_fast_movement_is_drawn_between_its_updates");
