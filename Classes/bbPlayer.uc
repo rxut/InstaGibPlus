@@ -257,6 +257,7 @@ var float zzLastView,zzLastView2;
 var int zzKickReady;
 var int zzAdminLoginTries;
 var int zzOldNetspeed,zzNetspeedChanges;
+var bool IGPlus_NetspeedRetry; // the engine refused the netspeed the server wants
 
 // Fixing demo visual stuff
 var int zzRepVRYaw, zzRepVRPitch;
@@ -19325,7 +19326,11 @@ function IGPlus_FixNetspeed() {
 	local int NetspeedTarget;
 	local int Netspeed;
 
-	if (IGPlus_ForcedSettings_Applied && Player.CurrentNetspeed != zzNetspeed) {
+	if (IGPlus_ForcedSettings_Applied && (Player.CurrentNetspeed != zzNetspeed || IGPlus_NetspeedRetry)) {
+		if (zzNetspeed != 0 && IGPlus_NetspeedRetry == false)
+			IGPlus_RefuseForced("DesiredNetspeed", "Netspeed");
+		IGPlus_ForcedSettingsEnforce(); // a bind can 'set' DesiredNetspeed as well
+
 		Netspeed = int(ConsoleCommand("get ini:Engine.Engine.NetworkDevice MaxClientRate"));
 		if (Netspeed < Settings.DesiredNetspeed) {
 			ConsoleCommand("set ini:Engine.Engine.NetworkDevice MaxClientRate"@Settings.DesiredNetspeed);
@@ -19346,6 +19351,10 @@ function IGPlus_FixNetspeed() {
 
 		ConsoleCommand("Netspeed"@NetspeedTarget);
 		zzNetspeed = Player.CurrentNetspeed;
+		// The engine ignores a change within 15 s of the last one. Try again
+		// until it takes, so UTPure counts every change away from it ("NC").
+		IGPlus_NetspeedRetry = Level.NetMode == NM_Client && zzNetspeed != NetspeedTarget
+			&& (IGPlus_IsForcedSetting("DesiredNetspeed") || zzNetspeed < zzMinimumNetspeed);
 	}
 }
 
