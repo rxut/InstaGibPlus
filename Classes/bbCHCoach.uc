@@ -174,7 +174,7 @@ state Coaching extends CheatFlying
 		{
 			if (CTFFlag(PRI.HasFlag) != None && PRI.Team == PlayerReplicationInfo.Team)
 			{
-				ViewPlayerNum(PRI.TeamID);	// Watch this player.
+				ViewPlayerNum(PRI.PlayerID);	// Watch this player.
 				return;
 			}
 		}
