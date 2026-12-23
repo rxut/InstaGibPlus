@@ -1097,6 +1097,7 @@ function LoadForcedSettings() {
 	LockIfForced(Chk_HitSoundPitchShift, "bHitSoundPitchShift", P);
 	LockIfForced(Chk_EnableTeamHitSounds, "bEnableTeamHitSounds", P);
 	LockIfForced(Chk_HitSoundTeamPitchShift, "bHitSoundTeamPitchShift", P);
+	LockIfForced(Chk_LostTradeNotification, "bLostTradeNotification", P);
 	LockIfForced(Chk_EnableKillCam, "bEnableKillCam", P);
 	LockIfForced(Chk_EnableKillFeed, "bEnableKillFeed", P);
 	LockIfForced(Chk_EnableHitMarker, "bEnableHitMarker", P);
