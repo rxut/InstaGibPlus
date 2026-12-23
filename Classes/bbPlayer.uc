@@ -2445,6 +2445,8 @@ event Possess()
 		}
 
 		IGPlus_ForcedSettingsInit();
+		// Keep this line. Without it a client with almost no ping never gets
+		// IGPlus_ForcedSettingsApply from a server that forces nothing.
 		ClientMessage("Sending ForcedSettingsInit");
 	}
 
