@@ -44,8 +44,6 @@ function float IGPlus_GetLatencyMs(Pawn Instigator, optional bool bOneWay) {
 	if (bbP != None) {
 		if (bbP.PingAverage > 0)
 			PingMs = float(bbP.PingAverage);
-		if (PingMs <= 0.0 && bbP.PlayerReplicationInfo != None && bbP.PlayerReplicationInfo.Ping > 0)
-			PingMs = float(bbP.PlayerReplicationInfo.Ping);
 	}
 
 	if (PingMs <= 0.0 && Instigator.PlayerReplicationInfo != None && Instigator.PlayerReplicationInfo.Ping > 0)
@@ -763,7 +761,6 @@ function bool ShouldIgnoreCompensatedSelfBaseHit(
 	if (BaseMover == None)
 		return false;
 
-	HistoricalMoverLoc = BaseMover.Location;
 	bHasHistorical = GetHistoricalMoverLocationForRewind(Shooter, BaseMover, RewindPing, HistoricalMoverLoc);
 	if (!bHasHistorical)
 		return false;

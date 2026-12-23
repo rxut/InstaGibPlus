@@ -3178,20 +3178,18 @@ function IGPlus_ClientDebugLine(coerce string S, optional name Type, optional bo
 			ClientMessage("["$IGPlus_FrameCount@Level.TimeSeconds$"] "$S, Type, bBeep);
 			myHUD = H;
 		}
-		if (Level.NetMode != NM_DedicatedServer) {
-			S = "["$IGPlus_FrameCount@Level.TimeSeconds$"] "$S;
-			if (IGPlus_AutoDebugData == false || Level.NetMode != NM_Client) {
-				if (IGPlus_DebugLogFile == none)
-					IGPlus_DebugLogFile = Spawn(class'IGPlus_DebugLogFile');
-				if (IGPlus_DebugLogFile != none)
-					IGPlus_DebugLogFile.WriteLine(S);
-			} else {
-				if (Len(IGPlus_DebugUpSlot[IGPlus_DebugUpFill]) + Len(S) >= IGPLUS_DEBUG_UP_SLOT
-					&& IGPlus_DebugUpSlot[IGPlus_DebugUpFill] != "" && IGPlus_DebugUpFill < IGPLUS_DEBUG_UP_SLOTS - 1)
-					IGPlus_DebugUpFill++;
-				if (Len(IGPlus_DebugUpSlot[IGPlus_DebugUpFill]) < IGPLUS_DEBUG_UP_SLOT)
-					IGPlus_DebugUpSlot[IGPlus_DebugUpFill] = IGPlus_DebugUpSlot[IGPlus_DebugUpFill]$S$Chr(10);
-			}
+		S = "["$IGPlus_FrameCount@Level.TimeSeconds$"] "$S;
+		if (IGPlus_AutoDebugData == false || Level.NetMode != NM_Client) {
+			if (IGPlus_DebugLogFile == none)
+				IGPlus_DebugLogFile = Spawn(class'IGPlus_DebugLogFile');
+			if (IGPlus_DebugLogFile != none)
+				IGPlus_DebugLogFile.WriteLine(S);
+		} else {
+			if (Len(IGPlus_DebugUpSlot[IGPlus_DebugUpFill]) + Len(S) >= IGPLUS_DEBUG_UP_SLOT
+				&& IGPlus_DebugUpSlot[IGPlus_DebugUpFill] != "" && IGPlus_DebugUpFill < IGPLUS_DEBUG_UP_SLOTS - 1)
+				IGPlus_DebugUpFill++;
+			if (Len(IGPlus_DebugUpSlot[IGPlus_DebugUpFill]) < IGPLUS_DEBUG_UP_SLOT)
+				IGPlus_DebugUpSlot[IGPlus_DebugUpFill] = IGPlus_DebugUpSlot[IGPlus_DebugUpFill]$S$Chr(10);
 		}
 	} else {
 		zzPrevClientMessage = "["$IGPlus_FrameCount@Level.TimeSeconds$"] "$S;
@@ -6067,7 +6065,6 @@ simulated function IGPlus_SKPredictedEntry(vector HitLocation, out IGPlus_SelfKn
 	WS = GetWeaponSettings();
 	K.HitLocation = HitLocation;
 	K.SourceLocation = HitLocation;
-	K.bHasFallback = false;
 	K.Kind = Kind;
 	switch (Kind) {
 		case IGPLUS_SK_FLAKSLUG:
@@ -6795,7 +6792,7 @@ function IGPlus_RocketPressTrack(IGPlus_ServerMove SM, Weapon DetWeapon, bool bF
 	bFiredHere = EB != None && EB.DetLastVolleyTS >= IGPlus_RPressTS;
 	if (IGPlus_RPressRel == "") // pressed and let go in one move
 		IGPlus_RPressRel = IGPlus_RocketPressState(SM, EB, DetWeapon);
-	if (bFiredHere == false && IGPlus_RPressCharge > 0 && Health > 0 && IsInState('Dying') == false) {
+	if (bFiredHere == false && IGPlus_RPressCharge > 0) {
 		IGPlus_StatRocketDropped++;
 		if (Level.TimeSeconds - IGPlus_RPressLogTS > 0.25 * Level.TimeDilation) {
 			IGPlus_RPressLogTS = Level.TimeSeconds;
@@ -9971,7 +9968,6 @@ function Actor IGPlus_ClientShotTrace(
 			IGPlus_PRTShotLead = IGPlus_PRTShownLead;
 		}
 		IGPlus_PRTRuleAll(false);
-		Drawn = Other;
 	}
 	if (bDrawDebugData)
 		IGPlus_ClientShotTraceDebug(Other, Drawn, bRule || bPicture, StartTrace, EndTrace, bPicture);
@@ -10697,8 +10693,6 @@ function Actor TraceShot(out vector HitLocation, out vector HitNormal, vector En
 						break;
 					}
 				}
-			if (Other != none)
-				break;
 		}
 		zzUTPure.EndCompensation();
 	}
@@ -12646,7 +12640,7 @@ function xxReplicateMove(
 			IGPlus_MergeMove(PendMove, DeltaTime, NewAccel, DodgeMove);
 		} else {
 			SendSavedMove(PendMove);
-			ClientUpdateTime = FClamp((PendMove.Delta/Level.TimeDilation) - TimeBetweenNetUpdates + ClientUpdateTime, -TimeBetweenNetUpdates, TimeBetweenNetUpdates);;
+			ClientUpdateTime = FClamp((PendMove.Delta/Level.TimeDilation) - TimeBetweenNetUpdates + ClientUpdateTime, -TimeBetweenNetUpdates, TimeBetweenNetUpdates);
 
 			if (SavedMoves == none) {
 				SavedMoves = PendingMove;
@@ -13368,7 +13362,7 @@ exec function setForcedTeamSkins(int maleSkin, int femaleSkin) {
 exec function SetHitSound(byte hs) {
 	if (IGPlus_RefuseForced("SelectedHitSound", "hit sound"))
 		return;
-	if (hs >= 0 && hs < 16) {
+	if (hs < 16) {
 		Settings.SelectedHitSound = hs;
 		IGPlus_SaveSettings();
 		ClientMessage("HitSound set!");
@@ -13380,7 +13374,7 @@ exec function SetHitSound(byte hs) {
 exec function SetTeamHitSound(byte hs) {
 	if (IGPlus_RefuseForced("SelectedTeamHitSound", "team hit sound"))
 		return;
-	if (hs >= 0 && hs < 16) {
+	if (hs < 16) {
 		Settings.SelectedTeamHitSound = hs;
 		IGPlus_SaveSettings();
 		ClientMessage("Team HitSound set!");
@@ -14323,7 +14317,7 @@ simulated function AddVelocity( vector NewVelocity )
 {
 	if (!bNewNet || Level.NetMode == NM_Client)
 		Super.AddVelocity(NewVelocity);
-	else if (Level.NetMode != NM_Client)
+	else
 		ServerAddMomentum(NewVelocity);
 }
 
@@ -15818,7 +15812,7 @@ function GiveMeWeapons()
 			if ( w.AmmoType != None )
 			{
 				w.AmmoType.AmmoAmount = w.AmmoType.MaxAmmo;
-				if (w.AmmoType != None && w.AmmoType.AmmoAmount <= 0)
+				if (w.AmmoType.AmmoAmount <= 0)
 					continue;
 				w.SetSwitchPriority(self);
 				Current = w.AutoSwitchPriority;
@@ -16965,8 +16959,6 @@ function int GetForcedSkinForPlayer(PlayerReplicationInfo PRI) {
 			return Settings.DesiredSkin;
 		}
 	}
-
-	return -1;
 }
 
 // Team Color and Enemy Color. Every stock forced skin comes in red, blue,
@@ -22188,7 +22180,6 @@ exec function TeamSay( string Msg )
 		if (pos > 0) {
 			OutMsg = OutMsg$Left(Msg,pos);
 			Msg = Mid(Msg,pos);
-			pos = 0;
 		}
 
 		x = len(Msg);
@@ -22197,7 +22188,7 @@ exec function TeamSay( string Msg )
 			Msg = Right(Msg,x-2);
 		} else {
 			// A lone % at the end. break, not continue: continue skips the
-			// InStr at the bottom, pos stays 0 and the loop never ends.
+			// InStr at the bottom and the loop never ends.
 			OutMsg = OutMsg$Msg;
 			Msg = "";
 			break;
@@ -23334,7 +23325,6 @@ simulated function IGPlus_SDGlideOwnProjectiles(vector CamLoc, rotator View) {
 			Drawn = IGPlus_SDProjMuzzle[i] + (IGPlus_SDProjHL[Base] - IGPlus_SDProjMuzzle[i]) * Alpha;
 		} else {
 			// Between two points of its path; the newest is where it is now.
-			Drawn = P.Location;
 			NewerT = Now;
 			NewerL = P.Location;
 			for (k = 0; k < IGPlus_SDProjCount[i]; k++) {

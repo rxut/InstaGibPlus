@@ -616,7 +616,6 @@ function CompSwap(UTPlusSnapshot SnapA, UTPlusSnapshot SnapB, float Alpha, float
 		// one. The other clients drew the player standing here
 		// (bbPlayer.IGPlus_ApplyWarpFix), so nothing carries them on.
 		CompGap = TargetTimeStamp - SnapA.ServerTimeStamp;
-		CompCarry = 0;
 		TargetLoc = LocA;
 		TargetVel = SnapA.Vel;
 	} else if (Alpha == -1.0) {

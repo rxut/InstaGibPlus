@@ -232,8 +232,7 @@ function Fly(float Delta, float AheadMs, optional bool bLive) {
 	} else {
 		E = S + V * Delta;
 	}
-	if (D0 != vect(0,0,0) || D1 != vect(0,0,0))
-		bHit = Shooter.IGPlus_TraceMover(Lift, S + D0, E + D1, HL, HN, Extent());
+	bHit = Shooter.IGPlus_TraceMover(Lift, S + D0, E + D1, HL, HN, Extent());
 	Frac = 1.0;
 	if (bHit)
 		Frac = FClamp(VSize(HL - (S + D0)) / FMax(VSize((E + D1) - (S + D0)), 0.001), 0.0, 1.0);
