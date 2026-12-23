@@ -13329,8 +13329,8 @@ exec function setForcedSkins(int maleSkin, int femaleSkin) {
 		return;
 	}
 
-	Settings.desiredSkin = maleSkin - 1;
-	Settings.desiredSkinFemale = femaleSkin - 1;
+	Settings.desiredSkin = Max(maleSkin - 1, -1); // -1 stays -1: Do Not Force
+	Settings.desiredSkinFemale = Max(femaleSkin - 1, -1);
 	IGPlus_SaveSettings();
 	ClientMessage("Forced enemy skin set!");
 }
@@ -13353,8 +13353,8 @@ exec function setForcedTeamSkins(int maleSkin, int femaleSkin) {
 		return;
 	}
 
-	Settings.desiredTeamSkin = maleSkin - 1;
-	Settings.desiredTeamSkinFemale = femaleSkin - 1;
+	Settings.desiredTeamSkin = Max(maleSkin - 1, -1);
+	Settings.desiredTeamSkinFemale = Max(femaleSkin - 1, -1);
 	IGPlus_SaveSettings();
 	ClientMessage("Forced team skin set!");
 }
@@ -16524,13 +16524,12 @@ function int GetForcedSkinForPlayer(PlayerReplicationInfo PRI) {
 }
 
 // Team Color and Enemy Color. Every stock forced skin comes in red, blue,
-// green and gold (t_0 to t_3). A player on Do Not Force (-1) gets their own
-// skin in that color where it has one (IGPlus_RecolorOwnSkin). -2 is what
-// setForcedSkins and setForcedTeamSkins store for -1: their team's color.
+// green and gold (t_0 to t_3). A player on Do Not Force (below 0) gets their
+// own skin in that color where it has one (IGPlus_RecolorOwnSkin).
 function int GetForcedSkinColor(PlayerReplicationInfo PRI, int Skin) {
 	local int C;
 
-	if (Skin == -2 || Skin > 17)
+	if (Skin > 17)
 		return PRI.Team;
 	if (PRI.Team == PlayerReplicationInfo.Team)
 		C = Settings.TeamColor;
