@@ -1,10 +1,3 @@
-// ====================================================================
-//  Class:  UTPureRC4d.PureFlag
-//  Parent: Botpack.GreenFlag
-//
-//  <Enter a description here>
-// ====================================================================
-
 class PureFlag extends GreenFlag;
 
 event PreBeginPlay()

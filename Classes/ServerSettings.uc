@@ -7,8 +7,8 @@ var config bool NNAnnouncer;
 // Enable or disable.
 var config bool bUTPureEnabled;	// Possible to enable/disable UTPure without changing ini's
 // Advertising
-var config byte Advertise;		// Adds [CSHP] to the Server Name
-var config byte AdvertiseMsg;		// Decides if [CSHP] or [PURE] will be added to server name
+var config byte Advertise;		// Adds a tag to the server name: 1 = in front, 2 = at the end, others = no
+var config byte AdvertiseMsg;		// The tag: 0 = [CSHP], 1 = [IG+], others = [PWND]
 // CenterView
 var config bool bAllowCenterView;	// Allow use of CenterView
 var config float CenterViewDelay;	// How long before allowing use of CenterView again

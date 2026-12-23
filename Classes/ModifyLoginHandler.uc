@@ -1,10 +1,3 @@
-// ====================================================================
-//  Class:  BotBGone.ModifyLoginHandler
-//  Parent: Engine.Actor
-//
-//  <Enter a description here>
-// ====================================================================
-
 class ModifyLoginHandler extends Actor;
 
 var ModifyLoginHandler NextMLH;		// Link list of handlers
@@ -48,7 +41,7 @@ local int p;
 	return Left(str, p);
 }
 
-// Called once the 
+// Called at map start, once every handler is in the list.
 function Accepted();
 
 function ModifyLogin(out class<playerpawn> SpawnClass, out string Portal, out string Options)

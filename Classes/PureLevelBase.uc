@@ -1,8 +1,5 @@
-// ===============================================================
-// UTPureRC7D.PureLevelBase: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
+// Our view of the engine's level object (bbPlayer.PureLevel). The order and
+// the types of these variables must stay as they are.
 
 class PureLevelBase extends Object;
 

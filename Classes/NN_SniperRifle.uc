@@ -1,9 +1,3 @@
-// ===============================================================
-// Stats.NN_SniperRifle: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
 class NN_SniperRifle extends SniperRifle;
 
 var bool bNewNet;		// Self-explanatory lol
@@ -237,8 +231,6 @@ state ClientFiring
 			GotoState('');
 		else if ( Pawn(Owner).bFire != 0 )
 			Global.ClientFire(0);
-		// else if ( Pawn(Owner).bAltFire != 0 ) // SniperRifle has no AltFire
-		// 	Global.ClientAltFire(0);
 		else
 		{
 			PlayIdleAnim();
@@ -569,14 +561,12 @@ Begin:
 	bPointing=False;
 	if ( (AmmoType != None) && (AmmoType.AmmoAmount<=0) ) 
 		Pawn(Owner).SwitchToBestWeapon();  //Goto Weapon that has Ammo
-	// if ( Pawn(Owner).bFire!=0 ) Fire(0.0);
-	// if ( Pawn(Owner).bAltFire!=0 ) AltFire(0.0);	
 	Disable('AnimEnd');
 	PlayIdleAnim();
 }
 
-// NOTE: this entire function was copied from Botpack.TournamentWeapon
-// comments within are IG+ specific and prevent the weapon from getting stuck.
+// As Botpack.TournamentWeapon.Finish, but a player's rifle always goes to Idle
+// here. Stock fires again while fire is held, and that gets the rifle stuck.
 // Finish a firing sequence
 function Finish()
 {
@@ -621,14 +611,7 @@ function Finish()
 		}
 		return;
 	}
-	// if ( ((AmmoType != None) && (AmmoType.AmmoAmount<=0)) || (PawnOwner.Weapon != self) )
-	// 	GotoState('Idle');
-	// else if ( (PawnOwner.bFire!=0) || bForce )
-	// 	Global.Fire(0);
-	// else if ( (PawnOwner.bAltFire!=0) || bForceAlt ) // SniperRifle has no AltFire
-	// 	Global.AltFire(0);
-	// else
-		GotoState('Idle');
+	GotoState('Idle');
 }
 
 defaultproperties

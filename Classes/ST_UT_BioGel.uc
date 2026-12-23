@@ -85,7 +85,6 @@ function PostBeginPlay()
 		ForEach AllActors(Class'IGPlus_WeaponImplementation', WImp)
 			break;
 		
-		// Add null check before accessing WImp properties
 		if (WImp != None && WImp.WeaponSettings != None)
 		{
 			Damage = WImp.WeaponSettings.BioDamage;

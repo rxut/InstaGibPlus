@@ -1,14 +1,3 @@
-// ===============================================================
-// UTPureRC7A.bbCHCoach: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
-// Todo
-// Fix: Say -> To all -- done
-// Fix: TeamSay -> To team -- done
-// Fix: Make behindview behave like players (If pure disallows, disallow for coach) -- done
-
 class bbCHCoach extends bbCHSpectator;
 
 // Load the "static" texture.

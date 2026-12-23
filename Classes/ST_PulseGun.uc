@@ -1,9 +1,3 @@
-// ===============================================================
-// UTPureStats7A.ST_PulseGun: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
 class ST_PulseGun extends PulseGun;
 
 var IGPlus_WeaponImplementation WImp;

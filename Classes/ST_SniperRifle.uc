@@ -1,9 +1,3 @@
-// ===============================================================
-// Stats.ST_SniperRifle: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
 class ST_SniperRifle extends SniperRifle;
 
 var IGPlus_WeaponImplementation WImp;
@@ -450,7 +444,8 @@ function ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vect
 
 	bbP = bbPlayer(PawnOwner);
 	
-	// Only spawn shell case on server if compensation is disabled and if player
+	// A bbPlayer gets a shell case here only when their own client already shows one
+	// (ping compensation and client-side animations on), hidden from them.
 	if (bbP != None)
 	{
 		if(WImp.WSettingsRepl.bEnablePingCompensation && IGPlus_ClientAnims(bbP)) {

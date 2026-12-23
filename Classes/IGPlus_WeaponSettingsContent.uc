@@ -1454,22 +1454,21 @@ function ConfigureResponsiveWeaponControls(Canvas C, float ControlWidth) {
 	ConfigureFixedWidthEdit(Edit_TranslocatorHealth, C, ControlWidth, 80);
 }
 
-// The server's Tick Interpolation keeps ping compensation and Precise Rewind
-// Time on (WeaponSettingsRepl.IGPlus_ApplyTickInterpLocks). Known from our own
-// player; a spectating admin doesn't know it, and the boxes stay open there.
+// The server's Tick Interpolation keeps ping compensation on
+// (WeaponSettingsRepl.IGPlus_ApplyTickInterpLocks). Known from our own player.
+// A spectating admin doesn't know it, and the box stays open there.
 function bool TickInterpLocks() {
 	return ResolveOwnerBBPlayer() != none && ResolveOwnerBBPlayer().IGPlus_EnableTickInterp;
 }
 
-// What other settings make of four boxes (IGPlus_Checkbox.SetLock). Tick
-// Interpolation keeps ping compensation and Precise Rewind Time on. Without
-// ping compensation nothing is rewound, so Precise Rewind Time and sub-tick
-// compensation do nothing. The animation adaptive head hitbox moves the head
-// cylinder of the reduced hitbox (IGPlus_WeaponImplementationBase.CheckHeadShot
-// and CheckHeadShotCompensated, which only the reduced hitbox traces call), so
-// with the sniper's, the shock beam's and the enforcer's reduced hitbox all off
-// it does nothing. Runs when the window loads and when one of those boxes is
-// clicked. The window stays open across servers.
+// What other settings make of two boxes (IGPlus_Checkbox.SetLock). Tick
+// Interpolation keeps ping compensation on. The animation adaptive head hitbox
+// moves the head cylinder of the reduced hitbox
+// (IGPlus_WeaponImplementationBase.CheckHeadShot and CheckHeadShotCompensated,
+// which only the reduced hitbox traces call), so with the sniper's, the shock
+// beam's and the enforcer's reduced hitbox all off it does nothing. Runs when
+// the window loads and when one of those boxes is clicked. The window stays
+// open across servers.
 function ApplyWeaponLocks() {
 	local WeaponSettings S;
 	local bool bTI, bRH;

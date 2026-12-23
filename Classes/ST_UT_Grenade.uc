@@ -1,9 +1,3 @@
-// ===============================================================
-// Stats.ST_UT_Grenade: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
 class ST_UT_Grenade extends UT_Grenade;
 
 var IGPlus_WeaponImplementation WImp;

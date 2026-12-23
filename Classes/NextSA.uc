@@ -3,8 +3,8 @@ class NextSA extends ST_Mutator;
 
 // Sniper Arena on the IG+ weapons: everyone gets SA_SniperRifle, which is
 // ST_SniperRifle with two rules of its own. It fires on the server with ping
-// compensation (and Precise Rewind Time, if on) and follows the sniper
-// settings (reduced hitbox, reload time, damage).
+// compensation and follows the sniper settings (reduced hitbox, reload time,
+// damage).
 //
 // The rules are NewNetSA's (an Arena with no weapon string):
 // - The rifle comes with full ammo and uses one bullet a shot. No other

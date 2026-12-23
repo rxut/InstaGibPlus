@@ -1,7 +1,3 @@
-// ============================================================
-// Created by UClasses - (C) 2000 by meltdown@thirdtower.com
-// ============================================================
-
 class bbCHSpectator extends CHSpectator;
 
 // MUST stay in sync with ServerSettings.EShowDamageNumberMode declaration order.
@@ -75,7 +71,7 @@ replication
 		IGPlus_ServerSettingsDone,
 		IGPlus_WeaponSettingsInit,
 		IGPlus_WeaponSettingsSet,
-		IGPlus_WeaponSettingsDone; //, xxClientActivateMover;
+		IGPlus_WeaponSettingsDone;
 
 	reliable if (bNetOwner && Role == ROLE_Authority)
 		ShowDamageNumberMode,

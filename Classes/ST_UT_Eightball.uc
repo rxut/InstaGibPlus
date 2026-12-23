@@ -12,7 +12,7 @@ class ST_UT_Eightball extends UT_Eightball;
 var IGPlus_WeaponImplementation WImp;
 var WeaponSettingsRepl WSettings;
 
-// Server-side deterministic fire data (from ServerMove_v4 step)
+// Server-side deterministic fire data
 var vector DetServerFireLoc;
 var rotator DetServerFireRot;
 var vector DetServerLiftLead;   // Push-Safe Aim: how far ahead our lift is of the shooter's screen
@@ -86,8 +86,8 @@ simulated function bool DetOwnerInstantEnabled() {
 
 simulated function bool DetShouldBypassLegacyClientInput() {
 	bInstantRocket = DetOwnerInstantEnabled();
-	// Client prediction runs whenever the deterministic system is active,
-	// on both the v4 and fallback transports — legacy input must stand down.
+	// Client prediction runs whenever the deterministic system is active, so
+	// legacy input must stand down.
 	return IsDetActive();
 }
 
@@ -458,9 +458,6 @@ simulated function bool IsDetActive() {
 	return true;
 }
 
-// True only when the v4 move transport carries weapon data (edge timelines,
-// shot packs). Currently off: movement rides the proven v3 ServerMove and the
-// deterministic weapons run whole-move dispatch, so packs have no carrier.
 simulated function bool DetHasSwitchAwayRequest() {
 	return bbPlayer(Owner) != none && bbPlayer(Owner).IGPlus_DetSwitchAwayFrom(self);
 }
@@ -1324,8 +1321,6 @@ simulated function FiringRockets()
 	else
 		bAlt = false;
 
-	// Det cooldown is owned by the per-step duration clock.
-
 	Super.FiringRockets();
 
 	bbP = bbPlayer(Owner);
@@ -1761,8 +1756,8 @@ Begin:
 	bCanClientFire = true;
 	// Stock Active tail (TournamentWeapon): tell the owning client which weapon
 	// is really up. Without it a client that dropped its Weapon pointer never
-	// gets it back — feign death blanks it every tick. The v4 path syncs
-	// without the fire kick, which would be the eager auto-fire we suppress.
+	// gets it back — feign death blanks it every tick. The deterministic code
+	// syncs without the fire kick, which would be the eager auto-fire we suppress.
 	if ( (Level.Netmode != NM_Standalone) && Owner != None && Owner.IsA('TournamentPlayer')
 		&& (PlayerPawn(Owner).Player != None)
 		&& !PlayerPawn(Owner).Player.IsA('ViewPort') )
@@ -2232,9 +2227,9 @@ state DownWeapon
 {
 	function BeginState()
 	{
-		// Authority guard, not transport: the deterministic cycle must survive
-		// the switch on the fallback (v3) transport too, or in-flight releases
-		// find no committed cycle and the volley is lost/undercounted.
+		// On the server the deterministic cycle must survive the switch, or
+		// in-flight releases find no committed cycle and the volley is
+		// lost/undercounted.
 		if (Role == ROLE_Authority && IsDetActive())
 			bDetSwitchSettlementPending = true;
 		else

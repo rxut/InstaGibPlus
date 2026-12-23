@@ -78,28 +78,8 @@ static simulated function TweenDown (TournamentWeapon W)
 
 static simulated function AnimEnd (TournamentWeapon W)
 {
-	//local TournamentPlayer T;
-
-	//T = TournamentPlayer(W.Owner);
-
 	if ( (W.Level.NetMode == NM_Client) && (W.Mesh != W.PickupViewMesh) )
 		W.PlayIdleAnim();
-/*
-	if ( T != None && T.Weapon != None )
-	{
-		if ( (T.ClientPending != None) && (T.ClientPending.Owner == W.Owner) )
-		{
-			T.Weapon = T.ClientPending;
-			if ( T.Weapon.IsA('TournamentWeapon') )
-				T.Weapon.GotoState('ClientActive');
-			T.ClientPending = None;
-			W.GotoState('');
-		}
-		else
-		{
-			W.Enable('Tick');
-		}
-	} */
 }
 
 static function vector IGPlus_CalcDrawOffset(PlayerPawn P, Weapon W) {

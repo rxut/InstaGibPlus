@@ -1,10 +1,3 @@
-// ====================================================================
-//  Class:  ClickBoard.ClickCTFScoreBoard
-//  Parent: Botpack.UnrealCTFScoreBoard
-//
-//  <Enter a description here>
-// ====================================================================
-
 class PureCTFScoreBoard extends UnrealCTFScoreBoard;
 
 var Texture PureFlagIcon;

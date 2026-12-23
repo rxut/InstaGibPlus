@@ -51,8 +51,8 @@ final function InitWeaponSettings(string DefaultSectionName, optional int TrimMo
 		SettingsName = DefaultSectionName;
 
 	Helper = new(XLevel, 'InstaGibPlus') class'Object';
-	// NextIG and NextSA start a new section with sub-tick compensation and
-	// Precise Rewind Time on (WeaponSettingsNext). NextSDOM too (bNextValues).
+	// NextIG and NextSA start a new section with the values of
+	// WeaponSettingsNext. NextSDOM too (bNextValues).
 	IGPlus_bNextMode = TrimMode != 0;
 	if (IGPlus_bNextMode || bNextValues)
 		WeaponSettings = new(Helper, SU.StringToName(SettingsName)) class'WeaponSettingsNext';

@@ -1,10 +1,3 @@
-// ====================================================================
-//  Class:  UTPureRC1b.UTPureSetupClient
-//  Parent: UTMenu.UTPlayerSetupClient
-//
-//  <Enter a description here>
-// ====================================================================
-
 class UTPureSetupClient extends UTPlayerSetupClient;
 
 function LoadCurrent()
@@ -45,7 +38,6 @@ function LoadCurrent()
 		OverrideClass = class<PlayerPawn>(DynamicLoadObject(OverrideClassName, class'Class'));
 
 	SpectatorCheck.bChecked = (OverrideClass != None && ClassIsChildOf(OverrideClass, class'CHSpectator'));
-/*	CommanderCheck.bChecked = (OverrideClass != None && ClassIsChildOf(OverrideClass, class'Commander'));*/
 }
 
 defaultproperties

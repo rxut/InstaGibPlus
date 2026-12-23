@@ -1251,8 +1251,6 @@ function Load() {
 	bLoadSucceeded = true;
 }
 
-// On a server, gray out what its translocator doesn't use, with the reason
-// under it. Elsewhere (menu, offline) nothing is known: all stay open.
 // Gray out what the server forces (mode 1 or 2). Runs after
 // LoadDeterministicTranslocator: its two boxes only get grayed out here, never
 // opened again. The window stays open across servers, so every other box a
@@ -1340,6 +1338,8 @@ function LoadOtherPlayersDrawing() {
 	}
 }
 
+// On a server, gray out what its translocator doesn't use, with the reason
+// under it. Elsewhere (menu, offline) nothing is known: all stay open.
 function LoadDeterministicTranslocator() {
 	local bbPlayer P;
 	local bool bDet, bNoDet;

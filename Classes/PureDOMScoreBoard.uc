@@ -1,10 +1,3 @@
-// ====================================================================
-//  Class:  ClickBoard.ClickDOMScoreBoard
-//  Parent: Botpack.DominationScoreBoard
-//
-//  <Enter a description here>
-// ====================================================================
-
 class PureDOMScoreBoard extends DominationScoreBoard;
 
 var Texture PureFlagIcon;

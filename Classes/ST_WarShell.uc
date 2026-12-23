@@ -1,9 +1,3 @@
-// ===============================================================
-// UTPureStats7A.ST_WarShell: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
 class ST_WarShell extends WarShell;
 
 singular function TakeDamage( int NDamage, Pawn instigatedBy, Vector hitlocation, 

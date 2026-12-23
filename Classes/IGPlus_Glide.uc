@@ -166,7 +166,7 @@ static function IGPlus_Glide Of(Projectile Proj) {
 	return None;
 }
 
-// Debug data counts on the local player (bbPlayer.IGPlus_SkipLogStats).
+// Debug data counts on the local player (bbPlayer.xxPlayerTickEvents).
 static function CountGlide(Actor Ctx, int Glides, int Replays) {
 	local PlayerPawn Me;
 

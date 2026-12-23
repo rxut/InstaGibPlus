@@ -1,50 +1,7 @@
-// ===============================================================
-// Stats.ST_minigun2: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
 class ST_minigun2 extends minigun2;
 
-// Tickrate independant minigun. (Info below is very inaccurate after many revisions of Stats minigun)
-//
-// The orginal minigun used a loop where Sleep() decided when to fire next shot.
-// The problem with Sleep() is that it will NOT trigger accurately enough, and also
-// it changes accuracy when tickrate of server.
-//
-// Assuming a tickrate of 20, you have 1000/20 = 50ms (0.05 seconds) between each update.
-// (complex: actually, the formula is 1000/20 * Level.TimeDilation, and UT's timedilation is 1.1,
-//           which means the time between ticks is 0.055s, but in most my tests it is 0.054s,
-//           which means (...) that UT triggers tick just before it overflows. I need to get someone to check UT source.)
-//
-// Here is some more proof of the "bad" performance of Sleep()
-// Ratio 1.00 = "perfect", <1.0 = "reacts too slow", >1.0 = "reacts too fast"
-//	Tickrate 20		delta
-//	Sleep	Actual	Ratio	Tick
-//	0.010	0.054	0.184	0.054	(Notice how deltaTick is 0.054, if I change Level.TimeDilation to 1.0, it gives me 0.049 instead)
-//	0.020	0.054	0.369	0.054
-//	0.030	0.054	0.554	0.054
-//	0.040	0.054	0.739	0.054
-//	0.050	0.054	0.924	0.054
-//	0.060	0.054	1.109	0.054
-//	0.070	0.054	1.294	0.054
-//	0.080	0.054	1.479	0.054	<-- !!! 1.5 as many sleep will be performed. Meaning 0.08 is not 12.5/sec, but really 18.48!!!
-//	0.090	0.108	0.832	0.054
-//	0.100	0.108	0.924	0.054
-//	0.110	0.108	1.017	0.054
-//	0.120	0.108	1.109	0.054
-//	0.130	0.108	1.202	0.054
-//	0.140	0.162	0.863	0.054
-//	0.150	0.162	0.924	0.054
-//	0.160	0.162	0.986	0.054
-//	0.170	0.162	1.047	0.054
-//	0.180	0.162	0.109	0.054
-//	0.190	0.216	0.878	0.054
-//
-// In order to try to fix this, I implement the bullet generation in Tick() instead of a Sleep() loop.
-// To get correct values, I made a little util which simply checked how many shots/sec minigun fired when
-// using Sleep() and different Tickrates.
-//
+// Bullets come from Tick, not from Sleep() as in stock, so the fire rate does
+// not depend on the tick rate.
 
 var IGPlus_WeaponImplementation WImp;
 var float FireInterval, NextFireInterval;
@@ -91,7 +48,7 @@ function Fire( float Value )
 		bPointing=True;
 		ShotAccuracy = 0.2;
 		FireInterval = WImp.WeaponSettings.MinigunSpinUpTime;		// Spinup
-		NextFireInterval = WImp.WeaponSettings.MinigunBulletInterval;	// 12.5 shots/sec
+		NextFireInterval = WImp.WeaponSettings.MinigunBulletInterval;
 		ClientFire(value);
 		GotoState('NormalFire');
 	}
@@ -126,16 +83,6 @@ simulated function Tick(float deltaTime)
 		AmbientSound = None;
 }
 
-// Original code did: Sleep(0.13)
-// This would (depending on tickrate) get called on irregular intervals.
-// According to a 20 tickrate server, this would result in about 6.667 shots/sec,
-// 1/6.667 = 0.15s between, therefore...
-// Due to excessive whining, shots/sec is increased to 7.5
-// 1/7.5 = 0.13s between.
-// Due to more testing, I have now set fireinterval up to 8.0
-// 1/8.0 = 0.125s between
-// And now, finally, I messed mini up totally, by increasing ROF by 50%, and reducing damage in half.
-// 1/12.5 = 0.08s between
 state NormalFire
 {
 	function Tick( float DeltaTime )
@@ -153,9 +100,7 @@ state NormalFire
 		FireInterval -= DeltaTime;
 		while (FireInterval < 0.0)
 		{
-//			Log("FireInterval"@FireInterval@"Next"@NextFireInterval);
 			FireInterval += NextFireInterval;
-//			if (P.bAltFire == 0)
 			GenerateBullet();
 		}
 
@@ -179,16 +124,6 @@ state NormalFire
 Begin:
 }
 
-// Original code did: Sleep(0.08)
-// This would (depending on tickrate) get called on irregular intervals.
-// According to a 20 tickrate server, this would result in about 10.000 shots/sec,
-// 1/10.000 = 0.10s between, therefore...
-// Due to excessive whining, shots/sec increased to 11
-// 1/11 = 0.091s between
-// Due to more testing, I have now increased shots/sec to 12.5
-// 1/12.5 = 0.08s (look in AnimEnd)
-// And now, finally, I messed mini up totally, by increasing ROF by 50%, and reducing damage in half.
-// 1/20 = 0.05s between
 state AltFiring
 {
 	function Tick( float DeltaTime )
@@ -206,9 +141,7 @@ state AltFiring
 		FireInterval -= DeltaTime;
 		while (FireInterval < 0.0)
 		{
-//			Log("FireInterval"@FireInterval@"Next"@NextFireInterval);
 			FireInterval += NextFireInterval;
-//			if (P.bFire == 0)
 			GenerateBullet();
 		}
 
@@ -228,7 +161,7 @@ state AltFiring
 			AmbientSound = AltFireSound;
 			SoundVolume = 255*Pawn(Owner).SoundDampening;
 			LoopAnim('Shoot2',1.9);
-			NextFireInterval = WImp.WeaponSettings.MinigunAlternateBulletInterval;	// 20.0 shots/sec ..12.5 shots/sec
+			NextFireInterval = WImp.WeaponSettings.MinigunAlternateBulletInterval;
 		}
 		else if ( AmbientSound == None )
 			AmbientSound = FireSound;

@@ -1,9 +1,3 @@
-// ===============================================================
-// UTPureRC7A.PureDPS: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
 class PureDPS extends Info;
 
 var Inventory MessedInv[32];

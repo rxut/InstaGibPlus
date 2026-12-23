@@ -2,7 +2,7 @@ class NextSDOM extends ST_Mutator;
 // Description="ShockArena with the deterministic sDOM Shock Rifle"
 
 // sDOM on the IG+ weapons: everyone gets SDOM_ShockRifle, which fires on the
-// server with ping compensation (and Precise Rewind Time, if on).
+// server with ping compensation.
 //
 // The rules are NewNetShockDOM's (an Arena with the sDOM rifle):
 // - Everyone spawns with the rifle and 50 sDOM cores. No other mutator can

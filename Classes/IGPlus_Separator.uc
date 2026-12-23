@@ -13,7 +13,6 @@ function BeforePaint(Canvas C, float X, float Y)
 
 	TextSize(C, Text, TextWidth, H);
 	WinHeight = H+1;
-	//WinWidth = TextWidth+1;
 	TextY = (WinHeight - H) / 2;
 
 	TextSize(C, SeparatorChar, SeparatorWidth, H);

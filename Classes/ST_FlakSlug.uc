@@ -44,7 +44,6 @@ simulated final function WeaponSettingsRepl GetWeaponSettings() {
     return WSettings;
 }
 
-// ChunkTrail is its own actor -- destroying the owner only orphans it.
 // Debug (enableDebugData): where the shooter's own slug goes, on each side.
 simulated function IGPlus_Debug(string What) {
 	local string Side;
@@ -59,6 +58,7 @@ simulated function IGPlus_Debug(string What) {
 	bbPlayer(Instigator).ClientDebugMessage("Flak slug ("$Side$") "$What$" at "$class'ST_ShockProj'.static.IGPlus_Vec(Location));
 }
 
+// ChunkTrail is its own actor -- destroying the owner only orphans it.
 simulated function Destroyed()
 {
 	IGPlus_Debug("gone");

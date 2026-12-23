@@ -14,14 +14,7 @@ static function ClientReceive(
 		if ( CHSpectator(P).myHUD != None )
 		{
 			CHSpectator(P).myHUD.LocalizedMessage( Default.ChildMessage, Switch, RelatedPRI_1, RelatedPRI_2, OptionalObject );
-			//CHSpectator(P).myHUD.LocalizedMessage( Default.Class, Switch, RelatedPRI_1, RelatedPRI_2, OptionalObject );
 		}
-		/*
-		if ( Default.bIsConsoleMessage )
-		{
-			CHSpectator(P).Player.Console.AddString(Static.GetString( Switch, RelatedPRI_1, RelatedPRI_2, OptionalObject ));
-		}
-		*/
 		if (( RelatedPRI_1 != RelatedPRI_2 ) && ( RelatedPRI_2 != None ))
 		{
 			if ( (CHSpectator(P).Level.TimeSeconds - TournamentPlayer(P.ViewTarget).LastKillTime < 3) && (Switch != 1) )

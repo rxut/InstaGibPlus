@@ -1,9 +1,3 @@
-// ===============================================================
-// UTPureStats7A.ST_WarheadLauncher: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
 class ST_WarheadLauncher extends WarheadLauncher;
 
 var WeaponSettingsRepl WSettings;

@@ -1,9 +1,3 @@
-// ===============================================================
-// Stats.ST_UTChunk: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
 class ST_UTChunk extends UTChunk;
 
 var ST_UTChunkInfo Chunkie;

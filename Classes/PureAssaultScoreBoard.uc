@@ -1,10 +1,3 @@
-// ====================================================================
-//  Class:  ClickBoard.ClickAssaultScoreBoard
-//  Parent: Botpack.AssaultScoreBoard
-//
-//  <Enter a description here>
-// ====================================================================
-
 class PureAssaultScoreBoard extends AssaultScoreBoard;
 
 var Texture PureFlagIcon;

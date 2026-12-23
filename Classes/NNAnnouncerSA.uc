@@ -59,7 +59,6 @@ function DoKill(PlayerReplicationInfo PRI)
 {
 	local int x;
 	local string s;
-    // Log("#### kill by"@PRI.PlayerName);
 	x = FindPlayer(PRI);
 
 	if (Level.TimeSeconds - Killers[x].LastKillTime < 3.0)

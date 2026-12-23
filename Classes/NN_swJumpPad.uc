@@ -432,7 +432,6 @@ simulated function vector CalcVelocity( Pawn Other )
     grav = -Region.Zone.ZoneGravity.Z;
 
     // Get Angle
-    //JumpAngle=10;
     angled = FClamp(GetAngle(Other),MinAngle,MaxAngle);
 
     // Check minimum angle
@@ -548,11 +547,6 @@ simulated event PostTouch( Actor Other )
 
     if( Role == ROLE_Authority )
     {
-        // Find JumpTarget
-        // foreach AllActors( class 'Actor', A )
-        //     if( string(A.tag) ~= URL && A != Self )
-        //         JumpTarget = A;
-
         if( JumpTarget == None )
         {
             if( URL != "" )
@@ -637,7 +631,6 @@ It gives that path an opportunity to modify the result based on any special cons
 
 function Actor SpecialHandling( Pawn Other )
 {
-    //ShowMessage( "FOUND!",, true );
     return self;
 }
 

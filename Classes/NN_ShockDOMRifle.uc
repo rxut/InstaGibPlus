@@ -1,9 +1,3 @@
-// ===============================================================
-// Stats.NN_ShockDOMRifle: put your comment here
-
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
 class NN_ShockDOMRifle extends ShockRifle;
 
 var bool bNewNet;								// Self-explanatory lol

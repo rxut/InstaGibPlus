@@ -1,10 +1,3 @@
-// ====================================================================
-//  Class:  ClickBoard.ClickScoreBoard
-//  Parent: Botpack.TournamentScoreBoard
-//
-//  <Enter a description here>
-// ====================================================================
-
 class PureScoreBoard extends TournamentScoreBoard;
 
 var Texture PureFlagIcon;

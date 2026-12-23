@@ -2,7 +2,7 @@ class NextIG extends ST_Mutator;
 // Description="InstaGib with the deterministic SuperShockRifle"
 
 // InstaGib on the IG+ weapons: everyone gets ST_SuperShockRifle, which fires
-// on the server with ping compensation (and Precise Rewind Time, if on).
+// on the server with ping compensation.
 //
 // The rules are NewNetIG's (an Arena with no weapon string):
 // - Only the rifle we hand out and its ammo exist, and no other mutator can

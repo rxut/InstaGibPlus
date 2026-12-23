@@ -109,8 +109,8 @@ var float IGPlus_DetLastClockLogTS;
 // (it learns of the switch one round trip later). Set when the switch is seen.
 var float IGPlus_DetInFlightSlack;
 var float IGPlus_DetLastRejectLogTS;
-// Predicted switching (Docs/predicted-weapon-switching.md). Both sides run the
-// same timeline from the press timestamp TS (move clock):
+// Predicted switching. Both sides run the same timeline from the press
+// timestamp TS (move clock):
 //   holster = max(TS, post-shot hold), equip = holster + down, gate = equip + select.
 var bool IGPlus_PredictedSwitching;   // server setting, replicated to the owner
 var bool IGPlus_PredictedTranslocation; // server setting, replicated to the owner
@@ -200,9 +200,9 @@ var float IGPlus_DetLastShotTS;
 var float IGPlus_DetHolsterHoldUntilTS;
 var float IGPlus_DetPendingStuckSince;
 var float IGPlus_DetLastWedgeDumpTS;
-// Server-side v4 binding invariants: weapon switched away from (grace window
-// for in-flight steps, move-timestamp domain) and the last move's held state
-// (fire continuity when switching to a weapon the v4 path does not drive).
+// Server: which weapon a move may drive. The weapon switched away from (grace
+// window for in-flight moves, move-timestamp domain) and the last move's held
+// state (fire continuity when switching to a weapon that is not deterministic).
 var Weapon IGPlus_DetPrevWeapon;
 var float IGPlus_DetPrevWeaponUntilTS;
 var bool IGPlus_LastFireEndHeld;
@@ -219,7 +219,7 @@ var bool IGPlus_bTossing;
 // Client: the corpse list (ApplyForcedSkinsToCorpses).
 var IGPlus_CarcassSpawnNotify IGPlus_CorpseNotify;
 var float IGPlus_CorpseNotifySearchTS;
-// ServerMove v4 deterministic fire-window state (move-timestamp domain).
+// Deterministic fire-window state (move-timestamp domain).
 var float IGPlus_DetWeaponGateTS;
 var Weapon IGPlus_DetPendingSeen;
 var float IGPlus_DetPendingSeenTS;
@@ -248,7 +248,7 @@ var float	zzLogoStart;		// Start of logo display
 var int		zzSMCnt;		// ServerMove Count
 var float	zzCVTO;			// CenterView Time out.
 
-// Avoiding spam:		// How many times has name been changed
+// Avoiding spam:
 var Class<ChallengeVoicePack> zzDelayedVoice;
 var float zzDelayedStartTime;
 var float zzLastSpeech;
@@ -2370,11 +2370,7 @@ event Possess()
 			Class'PlayerShadow'.Default.Texture = Texture'Botpack.EnergyMark';
 			xxServerCheater(chr(90)$chr(69));		// ZE
 		}
-		// The following doesnt work
-		//SetPropertyText("PureLevel", "\""$GetPropertyText("xLevel")$"\"");
-		// it was intended to maybe support ][ in map names
-		// it does not. As a result, AutoDemo does not work on maps with ][ in
-		// their name.
+		// AutoDemo does not work on maps with ][ in their name.
 		SetPropertyText("PureLevel", GetPropertyText("xLevel"));
 		IGPlus_DamageEvent_ShowOnDeath = Settings.bShowDeathReport;
 		ClientSetMusic( Level.Song, Level.SongSection, Level.CdTrack, MTRAN_Fade );
@@ -3346,7 +3342,7 @@ event PlayerInput( float DeltaTime )
 	bPressedDodge = (bDodge != bOldDodge) && (bDodge > 0);
 	bOldDodge = bDodge;
 
-	// Smooth and amplify mouse movement
+	// Scale mouse movement
 	FOVScale = DesiredFOV * 0.01111;
 	MouseScale = MouseSensitivity * FOVScale;
 
@@ -4828,10 +4824,6 @@ static function int IGPlus_TI_SpanFirst(int RTick, int Span, bool bPast) {
 static function int IGPlus_TI_SpanAfter(int RTick, int Span) {
 	return RTick + 1 + (((Span >> 2) & 3) | ((Span >> 3) & 4));
 }
-// How many ticks a player is carried on by their velocity, Past ticks after
-// their newest update. None while the server holds them still (Adaptive
-// Buffering, their queue ran empty): it says so, and a guess would have to be
-// taken back when their next update comes. Client and server both use this.
 // Two updates too far apart to be movement: a teleporter, a translocation or
 // a respawn. The player is not drawn sliding from one to the other. They stay
 // at the older one until the newer one's tick. Client and server both use this.
@@ -4949,6 +4941,8 @@ static function vector IGPlus_TI_CarrySpot(Actor Tracer, vector From, vector Vel
 	}
 	return To;
 }
+// How many ticks a player is carried on by their velocity, Past ticks after
+// their newest update: none with bHeld. Client and server both use this.
 static function float IGPlus_TI_CarryTicks(float Past, bool bHeld) {
 	if (bHeld || Past <= 0.0)
 		return 0.0;
@@ -5006,8 +5000,8 @@ static function float IGPlus_TI_Lead(float DelayTicks, float HeldTicks, float Mo
 // Over how many ticks a lift's travel comes into a player's drawn height
 // after they get on it and goes out after they leave: 3 times the drawing
 // delay, so the height slides at a third of the lift's speed, between
-// IGPLUS_TI_LIFT_FADE ticks and 12. A client keeps 16 updates of a player,
-// 15 ticks at least, and the walk must not reach past them: the server's
+// IGPLUS_TI_LIFT_FADE ticks and 12. A client keeps 32 updates of a player,
+// 31 ticks at least, and the walk must not reach past them: the server's
 // snapshots reach further back and the two would count differently.
 static function float IGPlus_TI_LiftFade(float DelayTicks) {
 	return FClamp(3.0 * DelayTicks, IGPLUS_TI_LIFT_FADE, 12.0);
@@ -5106,7 +5100,7 @@ function IGPlus_PRTNote(int Data) {
 		IGPlus_PRTReason = "update too old";
 	// On a LAN a frame can reach us before our next tick, and a shot's report
 	// is later by one client frame when the engine had moved its target on
-	// already (IGPlus_PRTShotTargetLead): up to 50 ms ahead is fine.
+	// already (IGPlus_PRTShotLead): up to 50 ms ahead is fine.
 	else if (IGPlus_PRTLagMs < -50)
 		IGPlus_PRTReason = "report ahead of our clock";
 	else if (IGPlus_PRTLagMs > WS.PingCompensationMax + IGPlus_RewindExtraMs(1.0))
@@ -5122,14 +5116,6 @@ function IGPlus_PRTNote(int Data) {
 	IGPlus_PRTLagMs = FMax(0, IGPlus_PRTLagMs);
 }
 
-// Server: PingCompensationMax holds the shooter's ping. What our own features
-// add on top of that ping goes on top of the cap as well: the delay Adaptive
-// Buffering queued the shooter's moves by (ABShare of it, 1 for a rewind of
-// the whole way and 0.5 for a projectile's one way), and the delay Tick
-// Interpolation drew players with, at most IGPLUS_REWIND_TI_EXTRA_MS so a
-// server with slow ticks stays bounded. Counted against the cap, a player
-// under it was refused with these features on: at 155 ping and a cap of 200,
-// every report on a CTF test server.
 // Server: IGPlus_TI_Lead for this shooter's last report, in ms. A shot puts
 // lifts, shock balls and discs back by its rewind without this much
 // (UTPure.CompensateFor). The report holds the whole delay, and the part the
@@ -5148,6 +5134,14 @@ function float IGPlus_ProjLeadMs() {
 	return IGPlus_LeadMs(IGPLUS_TI_PROJ_LEAD);
 }
 
+// Server: PingCompensationMax holds the shooter's ping. What our own features
+// add on top of that ping goes on top of the cap as well: the delay Adaptive
+// Buffering queued the shooter's moves by (ABShare of it, 1 for a rewind of
+// the whole way and 0.5 for a projectile's one way), and the delay Tick
+// Interpolation drew players with, at most IGPLUS_REWIND_TI_EXTRA_MS so a
+// server with slow ticks stays bounded. Counted against the cap, a player
+// under it was refused with these features on: at 155 ping and a cap of 200,
+// every report on a CTF test server.
 function float IGPlus_RewindExtraMs(float ABShare) {
 	local float Ms;
 
@@ -6743,6 +6737,13 @@ function IGPlus_EventLog(string S) {
 		$":"$PadNumberToTwoDigits(Level.Second), 'IGPlus');
 }
 
+// Keep a tracked rocket press open while fire is still held or while the
+// server just started a committed primary cycle (e.g. a banked cooldown tap
+// released on the exact move cooldown hit zero, which fires on the next move).
+static final function bool IGPlus_RocketPressStaysOpen(bool bFired, bool bCommittedPrimary) {
+	return bFired || bCommittedPrimary;
+}
+
 // Server: a rocket press the client fired and the server didn't. Before this
 // move's weapon step (bAfter false) a press on a move bound to the launcher
 // opens one and notes the server's state; after the step of the move that
@@ -6756,13 +6757,6 @@ function IGPlus_EventLog(string S) {
 // the load (at release too: a load cancelled on purpose by a switch, as
 // designed, also shows here). Primary fire on the move path only: grenades and input
 // replication are not watched.
-// Keep a tracked rocket press open while fire is still held or while the
-// server just started a committed primary cycle (e.g. a banked cooldown tap
-// released on the exact move cooldown hit zero, which fires on the next move).
-static final function bool IGPlus_RocketPressStaysOpen(bool bFired, bool bCommittedPrimary) {
-	return bFired || bCommittedPrimary;
-}
-
 function IGPlus_RocketPressTrack(IGPlus_ServerMove SM, Weapon DetWeapon, bool bFired, bool bPress, bool bAfter) {
 	local ST_UT_Eightball EB;
 	local bool bFiredHere;
@@ -7560,8 +7554,8 @@ function IGPlus_ApplyServerMove(IGPlus_ServerMove SM) {
 	IGPlus_DetTrackPendingWeapon(CurrentTimeStamp);
 	IGPlus_DetCheckSwitchWedge();
 
-	// The v4 ServerMove transport bypasses ServerApplyInput, so trace here or
-	// server captures stay header-only on non-input-replication presets.
+	// A ServerMove does not go through ServerApplyInput, so trace here or server
+	// captures stay header-only on non-input-replication presets.
 	if (bTraceInput && IGPlus_InputLogFile != none)
 		IGPlus_InputLogFile.LogServerMove(SM);
 
@@ -8118,7 +8112,7 @@ function bool IGPlus_OldServerMove(float TimeStamp, int OldMoveData1, int OldMov
 // The delay (IGPlus_ABDelay) is how far the clock is behind the client's own
 // clock. It grows when the next move is late: the clock stands still and the
 // player with it (no guessed input, so no corrections). It shrinks with the
-// clock running up to 5% fast, down to the player's usual lateness. Above
+// clock running up to 15% fast, down to the player's usual lateness. Above
 // AdaptiveBufferingMax the moves run at once, as without the queue.
 // All times are game time (real seconds * Level.TimeDilation).
 // =============================================================================
@@ -8231,8 +8225,8 @@ function IGPlus_ABNoteArrival(float Late, float Gap, float MoveLen, float Tick) 
 // two arrivals. lostMoves are the holes lost moves left (the [DET-SUMMARY]
 // count). longMoves are moves over 50 ms (a hitch on the client). The last
 // fields are the queue's: moves that waited in it, time spent queued, times
-// entered, times the clock stood still, the highest delay, and the time above
-// AdaptiveBufferingMax that ran at once.
+// entered, the highest delay, and the time above AdaptiveBufferingMax that ran
+// at once.
 function IGPlus_ABLogSummary() {
 	local float N;
 
@@ -9057,24 +9051,24 @@ function IGPlus_DetTakeRedoMore(IGPlus_ServerMove SM) {
 	IGPlus_DetRedoMoreSpotTS = 0.0;
 }
 
-// Which press a click is for the translocator: 1 fire, 2 alt-fire, 0 none.
-// Fire first, as stock's bring-up does (bForceFire).
-// The deterministic translocator's first throw of a life waits 0.5s from the
-// respawn, as master's does: its throw timer (ServerTimeSinceLastFire > 0.5)
-// starts when the weapon is made. Ours ran from the last throw, and a new
-// translocator has none, so a respawn click still down threw at once.
-// The stamp comes from ServerReStartPlayer only. A match start
-// (no stamp sent) has no wait.
 // Server: is a translocate held for a switch (3: translocate) and the client
 // one translocate ahead of us?
 static final function bool IGPlus_DetHoldsTloc(int HeldAction, int ClientCount, int ServerCount) {
 	return (HeldAction & 3) == 3 && ((ClientCount - ServerCount) & 3) == 1;
 }
 
+// The deterministic translocator's first throw of a life waits 0.5s from the
+// respawn, as master's does: its throw timer (ServerTimeSinceLastFire > 0.5)
+// starts when the weapon is made. Ours ran from the last throw, and a new
+// translocator has none, so a respawn click still down threw at once.
+// The stamp comes from ServerReStartPlayer only. A match start
+// (no stamp sent) has no wait.
 static final function bool IGPlus_DetSpawnWaitOver(float TS, float SpawnTS, float Need) {
 	return SpawnTS <= 0.0 || TS - SpawnTS >= Need;
 }
 
+// Which press a click is for the translocator: 1 fire, 2 alt-fire, 0 none.
+// Fire first, as stock's bring-up does (bForceFire).
 static final function int IGPlus_DetPressOf(bool bFirePress, bool bAltPress) {
 	if (bFirePress)
 		return 1;
@@ -9764,21 +9758,6 @@ function Actor IGPlus_ClientShotTraceOnce(
 	return NN_TraceShot(HitLocation, HitNormal, EndTrace, StartTrace, self, true);
 }
 
-// Client: our own trace of a deterministic hitscan shot. WB is set where the
-// server's reduced hitbox setting is on. HitOffset is the hit point on the
-// body that was hit, IGPlus_bShotHead whether that was the head.
-//
-// The trace tests the other players where the server will test them, not
-// where the screen draws them. The screen draws a player at the last update
-// carried on by its velocity, plus a smoothing offset that fades after the
-// player changes direction. The server has no such offset, so a trace against
-// the drawn bodies said hit for shots the server counts as a miss, a few
-// units off the edge. Nothing here decides a hit: the server's trace does.
-// With Precise Rewind Time not in use the server's spot can't be worked out
-// here, and the drawn bodies are tested as before.
-//
-// Where the two differ on whether a player was hit, IGPlus_bShotDrawnDiffers
-// says so and the server counts it (hitDrawnDiff).
 // Client, with the others standing where IGPlus_PRTRulePlace put them: the
 // player this shot is at (the one it hit, or else the one it passed
 // closest, within 100 units). The shot's move adds that player's lead to the age it
@@ -9871,6 +9850,21 @@ static function bool IGPlus_OverCrouchTop(float EntryZ, float DirZ, float Radius
 	return true;
 }
 
+// Client: our own trace of a deterministic hitscan shot. WB is set where the
+// server's reduced hitbox setting is on. HitOffset is the hit point on the
+// body that was hit, IGPlus_bShotHead whether that was the head.
+//
+// The trace tests the other players where the server will test them, not
+// where the screen draws them. The screen draws a player at the last update
+// carried on by its velocity, plus a smoothing offset that fades after the
+// player changes direction. The server has no such offset, so a trace against
+// the drawn bodies said hit for shots the server counts as a miss, a few
+// units off the edge. Nothing here decides a hit: the server's trace does.
+// With Precise Rewind Time not in use the server's spot can't be worked out
+// here, and the drawn bodies are tested as before.
+//
+// Where the two differ on whether a player was hit, IGPlus_bShotDrawnDiffers
+// says so and the server counts it (hitDrawnDiff).
 function Actor IGPlus_ClientShotTrace(
 	out vector HitLocation, out vector HitNormal, out vector HitOffset,
 	vector EndTrace, vector StartTrace, IGPlus_WeaponImplementationBase WB
@@ -11372,7 +11366,7 @@ simulated function bool IGPlus_NewNetRifleTiming(Weapon W) {
 	return ST_SuperShockRifle(W) != none && IGPlus_WeaponSettingsMode == 1;
 }
 
-// Select duration of a v4 weapon from replicated config — the entry gate is
+// Select duration of a deterministic weapon from replicated config — the entry gate is
 // computed once server-side from this and replicated verbatim, so client and
 // server hold the same timestamp instead of re-deriving it from each side's
 // own anim state machine. It is the time the weapon's own select animation
@@ -11448,7 +11442,6 @@ function IGPlus_DetFinalizeExpiredPrevWeapon(optional bool bForce) {
 	IGPlus_DetPrevWeaponStepTS = 0.0;
 }
 
-// Drop switch-related v4 trust state (called on death and respawn).
 // How long after dying (server, real time) a shot may still count: the dead
 // player fired first if he is late by no more than his one-way delay is
 // longer than his killer's, plus an allowance for ping uncertainty.
@@ -11519,6 +11512,7 @@ function IGPlus_DetResetWeaponStates() {
 	}
 }
 
+// Drop switch-related trust state (called on death and respawn).
 // bKeepWeapons (dying with bEnableAllWeaponTrades): the weapons keep what
 // they were doing for a trade; IGPlus_DetCloseTradeWindow drops it later.
 function IGPlus_DetClearSwitchTrustState(optional bool bKeepWeapons) {
@@ -12288,8 +12282,6 @@ function IGPlus_MergeMove(IGPlus_SavedMove PendMove, float DeltaTime, vector New
 
 	PendMove.TimeStamp = Level.TimeSeconds;
 	PendMove.IGPlus_MergeCount += 1;
-	// v4 move transport disabled: movement rides the proven v3 ServerMove;
-	// deterministic weapons run whole-move dispatch server-side.
 
 	TotalTime = PendMove.Delta + DeltaTime;
 	if (TotalTime != 0)
@@ -15012,8 +15004,8 @@ state FeigningDeath
 	// Fix: Base PlayerPawn.AltFire() incorrectly sets bJustFired instead of bJustAltFired
 	// A button already held when the feign began is not a press: ServerMove
 	// calls Fire() on the 0 -> held edge of the server's bFire latch, and that
-	// latch is cleared both on entry (multiweapon guard below) and by every v4
-	// step. Ignore it until the client reports the button released.
+	// latch is cleared both on entry (multiweapon guard below) and by every move
+	// of a deterministic weapon. Ignore it until the client reports the button released.
 	exec function Fire(optional float F)
 	{
 		if (IGPlus_FeignFireHeld)
@@ -16794,8 +16786,8 @@ function xxPlayerTickEvents(float DeltaTime)
 
 	// Auto Debug Data (server setting): on once per map when the server says
 	// the match runs, off 2 s after it ends, so the last lines (the server's
-	// check of the final shots) still get in. Saving and sending start at the
-	// end. Once per map, so enableDebugData 0 during the match stays off.
+	// check of the final shots) still get in. Saving starts at the end.
+	// Once per map, so enableDebugData 0 during the match stays off.
 	if (IGPlus_AutoDebugData && IGPlus_AutoDebugStarted == false
 		&& Viewport(Player) != none && IGPlus_InDemoPlayback() == false
 	) {
@@ -17008,8 +17000,8 @@ function int GetForcedSkinForPlayer(PlayerReplicationInfo PRI) {
 
 // Team Color and Enemy Color. Every stock forced skin comes in red, blue,
 // green and gold (t_0 to t_3). A player on Do Not Force (-1) gets their own
-// skin in that color where it has one (IGPlus_RecolorOwnSkin). A player
-// feigning death (-2) keeps their team's color, as a corpse does.
+// skin in that color where it has one (IGPlus_RecolorOwnSkin). -2 is what
+// setForcedSkins and setForcedTeamSkins store for -1: their team's color.
 function int GetForcedSkinColor(PlayerReplicationInfo PRI, int Skin) {
 	local int C;
 
@@ -17688,7 +17680,6 @@ simulated function IGPlus_LocationOffsetFix_After(float DeltaTime) {
 
 	bMoverTransitionSmoothing = IGPlus_LocationOffsetFix_MoverTransitionFrames > 0;
 
-	// 
 	if (IGPlus_LocationOffsetFix_PredCompatMode) {
 		if (bReplicatedLocation || bMoverTransitionSmoothing) {
 			if (bMoverTransitionSmoothing)
@@ -18124,10 +18115,6 @@ simulated function int IGPlus_TI_SpanAt(float R) {
 	return 0;
 }
 
-// The crouch at tick position R: the one that came with the older of the two
-// updates around R. The server takes it from the older snapshot too
-// (UTPlusDummy.CompSwap), so a hit near the top of a crouching player is
-// tested against the same height on both sides.
 // Client, another player's pawn: how much of a lift's travel they are drawn
 // with at tick position C (IGPlus_TI_LiftWalk), and which lift: the newest
 // one they stood on in that time. A teleport ends the walk: what came before
@@ -18205,6 +18192,10 @@ simulated function float IGPlus_TI_LiftShift(bbPlayer LP, float TickLen) {
 		M.BasePos.Z + M.KeyPos[M.KeyNum].Z - M.OldPos.Z);
 }
 
+// The crouch at tick position R: the one that came with the older of the two
+// updates around R. The server takes it from the older snapshot too
+// (UTPlusDummy.CompSwap), so a hit near the top of a crouching player is
+// tested against the same height on both sides.
 simulated function byte IGPlus_TI_DuckAt(float R) {
 	local int i, A;
 
@@ -19291,10 +19282,6 @@ simulated function IGPlus_TI_AnimAfter(float Delay) {
 	IGPlus_FlipFix_Apply(IGPlus_TI_ShownTween);
 }
 
-// Client, on another player's pawn, every frame (Tick Interpolation). The
-// pawn is parked outside the map between frames, as for Location Offset Fix,
-// and is drawn here. An update is a new tick stamp. Its spot is IGPlus_NetLoc,
-// the one the server's snapshot of that tick has.
 // The tick length a carry runs with: the server's, sent to our own client.
 simulated function float IGPlus_TI_CarryTickLen(float TickLen) {
 	local bbPlayer LP;
@@ -19305,6 +19292,10 @@ simulated function float IGPlus_TI_CarryTickLen(float TickLen) {
 	return TickLen;
 }
 
+// Client, on another player's pawn, every frame (Tick Interpolation). The
+// pawn is parked outside the map between frames, as for Location Offset Fix,
+// and is drawn here. An update is a new tick stamp. Its spot is IGPlus_NetLoc,
+// the one the server's snapshot of that tick has.
 simulated function IGPlus_TI_After(float DeltaTime) {
 	local bbPlayer LP;
 	local vector TISpot;
@@ -20665,16 +20656,16 @@ function ClientReStart()
 }
 
 // ---------------------------------------------------------------------------
-// Predicted weapon switching, phase 1: logging only.
+// Predicted weapon switching: the switch binds.
 // The IG+ HUDs catch the switch binds on the client (UPlayer::Exec offers a
 // command to myHUD before the PlayerPawn) and route them here. The client
-// predicts the outcome with the same rules as the server execs below, then the
-// server runs the unchanged exec and logs whether the prediction held.
-// Docs/predicted-weapon-switching.md
+// predicts the outcome with the same rules as the server execs below. Where the
+// switch itself is not predicted, the server runs the unchanged exec and logs
+// whether the prediction held.
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// Predicted weapon switching, phase 2 (bEnablePredictedSwitching).
+// Predicted weapon switching: the switch itself (bEnablePredictedSwitching).
 // The client resolves the switch, starts it at the press timestamp TS and
 // tells the server which weapon and when. Both sides then run one timeline in
 // move-timestamp time: the old weapon stops at TS, holsters at
@@ -22115,7 +22106,7 @@ simulated function ChangedWeapon() {
 				IGPlus_DetWeaponGateTS = IGPlus_PSGate; // the gate the client already holds
 			xxClientDetEntryGate(IGPlus_DetWeaponGateTS, Weapon);
 		} else {
-			// v4 steps clear bFire/bAltFire; restore held state for legacy weapons.
+			// Deterministic moves clear bFire/bAltFire; restore held state for legacy weapons.
 			bFire = byte(IGPlus_LastFireEndHeld);
 			bAltFire = byte(IGPlus_LastAltEndHeld);
 		}
@@ -22221,7 +22212,7 @@ exec function TeamSay( string Msg )
 	local inventory inv;
 
 	local int x;
-	local int zone;  // 0=Offense, 1 = Defense, 2= float
+	local int zone;
 	local flagbase Red_FB, Blue_FB;
 	local CTFFlag F,Red_F, Blue_F;
 	local float dRed_b, dBlue_b, dRed_f, dBlue_f;
@@ -22368,10 +22359,6 @@ function Typing( bool bTyping )
 		PlayChatting();
 	}
 }
-
-////////////////////////////
-// Tracebot stopper: By DB
-////////////////////////////
 
 simulated function bool IGPlus_DetectDemoPlayback() {
 	local Pawn P;

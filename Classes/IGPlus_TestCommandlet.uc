@@ -68,12 +68,6 @@ function bool DataBuffer_stores_more_than_32_bits() {
 	B.AddBits(16, 0xDEAD);
 	B.AddBits(32, 0xDEADBEEF);
 
-	// if (B.NumBits != 80) return false;
-
-	// if (B.BitsData[0] != 0xDEADBEEF) return false;
-	// if (B.BitsData[1] != 0xFFEEBEEF) return false;
-	// if (B.BitsData[2] != 0x00C0) return false;
-
 	Log(B.BitsData[0]@B.BitsData[1]@B.BitsData[2]);
 
 	B.ConsumeBits(32, Result);

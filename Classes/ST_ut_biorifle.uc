@@ -1,9 +1,3 @@
-// ===============================================================
-// UTPureStats7A.ST_ut_biorifle: put your comment here
-//
-// Created by UClasses - (C) 2000-2001 by meltdown@thirdtower.com
-// ===============================================================
-
 class ST_ut_biorifle extends ut_biorifle;
 
 var IGPlus_WeaponImplementation WImp;

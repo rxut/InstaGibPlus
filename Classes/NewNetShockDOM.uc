@@ -106,9 +106,6 @@ function bool DoReplacePickup(Pickup Other, class<Pickup> ReplacementClass) {
 
     P = Other.Spawn(ReplacementClass, Other.Owner, Other.Tag);
     if (P != none) {
-        // TODO: What is this
-        /*if (DelaySpawnNotifyReplace <= 0)
-            SN.SetReplace(Other, P);*/
         return true;
     }
     return false;
@@ -130,10 +127,6 @@ function bool DoReplace(Weapon Other, class<Weapon> ReplacementClass) {
         W.RespawnTime = Other.RespawnTime;
         W.PickupAmmoCount = Other.PickupAmmoCount;
         W.bRotatingPickup = Other.bRotatingPickup;
-
-        // TODO: What is this
-        /*if (DelaySpawnNotifyReplace <= 0)
-            SN.SetReplace(Other, W);    */
         return true;
     }
     return false;

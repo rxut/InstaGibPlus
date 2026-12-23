@@ -296,7 +296,6 @@ function PostBeginPlay()
 	for (MLH = NextMLH; MLH != None; MLH = MLH.NextMLH)
 		MLH.Accepted();
 
-	//Log("bAutoPause:"@bAutoPause@"bTeamGame:"@zzDMP.bTeamGame@"bTournament:"@zzDMP.bTournament);
 	if (Settings.bAutoPause && zzDMP.bTeamGame && zzDMP.bTournament) {
 		zzAutoPauser = Spawn(Class'PureAutoPause');
 		zzAutoPauser.Settings = Settings;
@@ -471,7 +470,6 @@ function xxReplaceTeamInfo()
 	}
 }
 
-// TICK!!! And it's not the bug kind. Sorta :/
 function bool IGPlus_QueueShooter(bbPlayer P) {
 	if (IGPlus_bShotFlush || IGPlus_ShotQueueNum >= arraycount(IGPlus_ShotQueue))
 		return false;
@@ -593,8 +591,6 @@ event Tick(float zzDelta)
 			xxHideFortStandards();
 		if (zzDMP.CountDown < 10 || zzDMP.bTournament == false)
 			xxResetGame();
-
-		// Make sure first blood doesn't get triggered during warmup
 	}
 
 	// The match is over: each player's counts ([DET-SUMMARY]).
@@ -1190,8 +1186,6 @@ function ModifyLogin(out class<playerpawn> SpawnClass, out string Portal, out st
 	local class<playerpawn> origSC;
 	local class<Spectator>  specCls;
 	
-	// Someone claims that Engine.Pawn makes it here.
-
 	if (SpawnClass == None)
 		SpawnClass = Class'TMale1';
 
@@ -1330,7 +1324,6 @@ function bool MutatorBroadcastMessage( Actor Sender,Pawn Receiver, out coerce st
 	// Check for a cheater
 	if (Receiver.IsA('bbPlayer') && bbPlayer(Receiver).zzbBadGuy)
 	{
-		// TODO: Use full reporting system as defined by DrSiN
 		xxLogDate("Player Tried Cheating :"@Receiver.PlayerReplicationInfo.PlayerName,Level);
 		Receiver.Destroy();
 		return false;
@@ -2254,8 +2247,6 @@ function Mutate(string MutateString, PlayerPawn Sender)
 // ==================================================================================
 // NextTeam - Allow a player to switch team (DB Request)
 // ==================================================================================
-// This is where i would like to put my personal contribution to the project. See
-// it as the big brother of EZTeams.
 
 function NextTeam(PlayerPawn zzP)
 {
@@ -2290,9 +2281,6 @@ function NextTeam(PlayerPawn zzP)
 // ==================================================================================
 // MakeTeamsEven - Switch player from team if teams are uneven. (DB Request)
 // ==================================================================================
-// This is where i would like to put my personal contribution to the project. See
-// it as the big brother of EZTeams. I will put code if allowed to.
-//
 function MakeTeamsEven(PlayerPawn zzP)
 {
 	local int zzOldTeam, lowTeam, i, lowTeamSize;
@@ -2320,7 +2308,6 @@ function MakeTeamsEven(PlayerPawn zzP)
 		Level.Game.ChangeTeam(zzP, lowTeam);
 		if (zzP.PlayerReplicationInfo.Team != zzOldTeam )
 		{
-			// @@TODO : Handling of warshell ?
 			if (zzP.ViewTarget != None)
 			{
 				zzP.bBehindView = false;
