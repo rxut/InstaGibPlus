@@ -178,6 +178,7 @@ function IGPlus_Button CreateButton(
 	Btn = IGPlus_Button(CreateControl(class'IGPlus_Button', PaddingX, ControlOffset, 200, 1));
 	Btn.SetText(T);
 	Btn.SetHelpText(HT);
+	Btn.ToolTipString = HT;
 	Btn.Align = TA_Left;
 	ControlOffset += LineSpacing;
 

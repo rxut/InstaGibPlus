@@ -792,7 +792,7 @@ defaultproperties
 	bEnableAdaptiveBufferingHelp="If checked, the server evens out the movement of a player whose packets arrive late or in clumps. Their moves wait in a short queue and play at the pace they were made, so other players see an even path instead of a stop and a jump. That player gets extra delay, up to Adaptive Buffering Max, and no corrections from it. A player whose packets arrive on time is not queued and plays as before. Replaces jitter bounding, which does not run while this is on. Has no effect with input replication."
 	AdaptiveBufferingMaxText="Adaptive Buffering Max"
 	bEnableTickInterpolationText="Tick Interpolation"
-	bEnableTickInterpolationHelp="If checked, clients draw other players between two server updates, a little in the past, and a shot is tested against the exact spot the shooter's screen drew. Keeps ping compensation and Precise Rewind Time on. Not with Input Replication."
+	bEnableTickInterpolationHelp="If checked, clients draw other players between two server updates, a little in the past, and a shot is tested against the exact spot the shooter's screen drew. Keeps ping compensation on. Not with Input Replication."
 	InputReplicationOffHelp="Server setting: off because Input Replication is on"
 	AdaptiveBufferingMaxHelp="The most delay Adaptive Buffering gives one player, in milliseconds. Movement that arrives later than this runs at once, as without Adaptive Buffering."
 

@@ -127,9 +127,11 @@ function UpdateAuthButton() {
 	if (HasServerAdminAccess()) {
 		Btn_AdminAuth.SetText(LogoutButtonText);
 		Btn_AdminAuth.SetHelpText(LogoutButtonHelp);
+		Btn_AdminAuth.ToolTipString = LogoutButtonHelp;
 	} else {
 		Btn_AdminAuth.SetText(LoginButtonText);
 		Btn_AdminAuth.SetHelpText(LoginButtonHelp);
+		Btn_AdminAuth.ToolTipString = LoginButtonHelp;
 	}
 }
 
