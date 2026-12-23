@@ -324,7 +324,6 @@ simulated function bool NN_ProcessTraceHit(Actor Other, Vector HitLocation, Vect
 function TraceFire( float Accuracy )
 {
 	local bbPlayer bbP;
-	local actor NN_Other;
 	local vector NN_HitLoc, HitNormal, StartTrace, EndTrace, X,Y,Z;
 
 	if (Owner.IsA('Bot'))
@@ -342,8 +341,6 @@ function TraceFire( float Accuracy )
 
 	if (bbP.zzNN_HitActor != None && bbP.zzNN_HitActor.IsA('bbPlayer') && !bbPlayer(bbP.zzNN_HitActor).xxCloseEnough(bbP.zzNN_HitLoc))
 		bbP.zzNN_HitActor = None;
-
-	NN_Other = bbP.zzNN_HitActor;
 
 	Owner.MakeNoise(bbP.SoundDampening);
 	GetAxes(bbP.zzNN_ViewRot,X,Y,Z);

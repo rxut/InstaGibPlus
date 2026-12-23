@@ -886,12 +886,9 @@ function ShowCrosshairFactoryDialog() {
 }
 
 function Created() {
-	local float ControlWidth;
-
 	super.Created();
 
 	ControlOffset = PaddingY;
-	ControlWidth = WinWidth - 2*PaddingX;
 
 	Lbl_Header = CreateLabel(HeaderText);
 	Lbl_Header.Align = TA_Center;

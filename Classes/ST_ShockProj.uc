@@ -9,8 +9,6 @@ var float Health;
 var PlayerPawn InstigatingPlayer;
 var vector ExtrapolationDelta;
 
-var ST_ProjectileDummy Dummy;
-
 // Client-side shock balls: the owner's client draws its own ball at its age
 // since the owner fired, which is where the server tests the owner's beam.
 var bool IGPlus_bOwnTimeline;

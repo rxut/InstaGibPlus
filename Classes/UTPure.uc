@@ -13,8 +13,6 @@ var bool bDidEndWarn;				// True if screenshot warning has been sent to players.
 var bool bDidShot;
 var float EndWarnDelay;
 
-var name zzDefaultWeapons[8];
-
 // Auto Pause Handler
 var PureAutoPause zzAutoPauser;
 

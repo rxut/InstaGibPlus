@@ -214,13 +214,6 @@ simulated function Landed( vector HitNormal )
 // Clients: the server explodes it, a ping later. Meanwhile it neither slides
 // along what it hit nor sits on it: it is gone from here.
 simulated function IGPlus_ClientGone() {
-	local ST_UT_FlakCannon FC;
-
-	if (bClientVisualOnly && Pawn(Owner) != None) {
-		FC = ST_UT_FlakCannon(Pawn(Owner).Weapon);
-		if (FC != None && FC.LocalSlugDummy == self)
-			FC.IGPlus_bLocalSlugGone = true;
-	}
 	bHidden = true;
 	LightType = LT_None;
 	AmbientSound = None;

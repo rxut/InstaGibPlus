@@ -1,6 +1,5 @@
 class ST_TranslocatorTarget extends TranslocatorTarget;
 
-var IGPlus_WeaponImplementation WImp;
 var WeaponSettingsRepl WSettings;
 
 var PlayerPawn InstigatingPlayer;
@@ -45,7 +44,6 @@ var Pawn IGPlus_DetStoppedBy;
 var float IGPlus_DetReportAge;  // server: the thrower's disc age the last report's sweep reached
 var float IGPlus_DetReportTime; // server: when that was
 var bool IGPlus_bDetSweeping;   // server: inside IGPlus_DetRewoundStop's own rewind
-var float SimulationStartTime;     // When simulation began
 var float TotalSimulationTime;     // Total ping time simulated
 
 // For temporary position changes during translocation
@@ -101,9 +99,6 @@ simulated function PostBeginPlay() {
 		if (bbP != none) {
 			PureRef = bbP.zzUTPure;
 		}
-		
-		ForEach AllActors(Class'IGPlus_WeaponImplementation', WImp)
-			break;
 		
 		if (PureRef != None) {
 			PureRef.RegisterProjectile(self);
@@ -166,7 +161,6 @@ function InitSimulationHistory(vector StartPos, float StartTime, float TotalTime
     SimulationTimes[0] = StartTime;
     SimulationLanded[0] = byte(Physics == PHYS_None);
     HistoryCount = 1;
-    SimulationStartTime = Level.TimeSeconds;
     TotalSimulationTime = TotalTime;
 }
 

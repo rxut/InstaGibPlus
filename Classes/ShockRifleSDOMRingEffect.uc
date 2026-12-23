@@ -17,5 +17,5 @@ static function Play(
 ) {
 	if (Player.Level.NetMode == NM_DedicatedServer) return;
 
-	PlayRing(Player, Settings, SourcePRI, TargetLocation, HitNormal);
+	PlayRing(Player, TargetLocation, HitNormal);
 }

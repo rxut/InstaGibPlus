@@ -20,17 +20,15 @@ static function Play(
 	SmokeLocation = SourceLocation;
 	HitLocation = TargetLocation;
 
-	PlayBeam(Player, Settings, SourcePRI, SmokeLocation, HitLocation, HitNormal);
-	PlayRing(Player, Settings, SourcePRI, HitLocation, HitNormal);
+	PlayBeam(Player, Settings, SmokeLocation, HitLocation);
+	PlayRing(Player, HitLocation, HitNormal);
 }
 
 static function PlayBeam(
 	PlayerPawn Player,
 	ClientSettings Settings,
-	PlayerReplicationInfo SourcePRI,
 	vector SmokeLocation,
-	vector HitLocation,
-	vector HitNormal
+	vector HitLocation
 ) {
 	local ClientShockBeam Smoke;
 	local Vector DVector;
@@ -63,8 +61,6 @@ static function PlayBeam(
 
 static function PlayRing(
 	PlayerPawn Player,
-	ClientSettings Settings,
-	PlayerReplicationInfo SourcePRI,
 	vector HitLocation,
 	vector HitNormal
 ) {

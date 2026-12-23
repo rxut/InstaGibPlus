@@ -10,10 +10,7 @@ var int zzAdminLoginTries;
 // Nice to have
 var UTPure zzUTPure;
 
-var int   zzRecentDmgGiven, zzRecentTeamDmgGiven;
-var float   zzLastHitSound, zzLastTeamHitSound, zzNextTimeTime;
-
-var bool zzTrue,zzFalse;		// True & False
+var float zzNextTimeTime;
 
 // Smooth ViewRotation when spectating in 1st person
 const AimEaseTime = 0.030; // seconds

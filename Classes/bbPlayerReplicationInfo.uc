@@ -4,7 +4,6 @@ var UTPure zzUTPure;
 
 var string SkinName;
 var string FaceName;
-var string OriginalName;
 var int MaxMultiDodges;
 var int SkinIndex;
 var int Armor;

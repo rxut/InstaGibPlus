@@ -292,7 +292,7 @@ simulated function bool DetProcessStep(
 		}
 	} else {
 		bbPlayer(Owner).IGPlus_DetNoteShot(StepTS, 0.30);
-		HandleDetClientFire(StepView, StepLoc);
+		HandleDetClientFire();
 	}
 
 	DetShotDueTS = NextDetFireTS;
@@ -338,7 +338,7 @@ simulated function DetPlayPrimaryFiringAnim() {
 	PlayAnim('Fire', 0.65 + 0.4 * FireAdjust, 0.05);
 }
 
-simulated function HandleDetClientFire(rotator StepView, vector StepLoc) {
+simulated function HandleDetClientFire() {
 	local bbPlayer BP;
 
 	BP = bbPlayer(Owner);

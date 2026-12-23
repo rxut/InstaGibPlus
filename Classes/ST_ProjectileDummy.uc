@@ -1,11 +1,9 @@
 class ST_ProjectileDummy extends Actor;
 
 var Projectile Actual;
-var float LatestServerTimeStamp;
 
 struct ProjectileData {
-    var vector Loc, Vel, Acc;
-    var rotator Rot;
+    var vector Loc, Vel;
     var float CollisionRadius;
     var float CollisionHeight;
     var float ServerTimeStamp;
@@ -36,8 +34,6 @@ var bool WasProjTarget;
 function FillData(out ProjectileData D) {
     D.Loc = Actual.Location;
     D.Vel = Actual.Velocity;
-    D.Acc = Actual.Acceleration;
-    D.Rot = Actual.Rotation;
     D.CollisionRadius = Actual.CollisionRadius;
     D.CollisionHeight = Actual.CollisionHeight;
     D.ServerTimeStamp = Level.TimeSeconds;

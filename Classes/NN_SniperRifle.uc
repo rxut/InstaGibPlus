@@ -5,7 +5,6 @@ var Rotator GV;
 var Vector CDO;
 var float yMod;
 var float BodyHeight;
-var int zzWin;
 
 enum EZoomState {
 	ZS_None,
@@ -319,8 +318,7 @@ simulated function float GetMinHeadshotZ(Pawn Other) {
 
 function ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vector X, Vector Y, Vector Z) {
 	local vector realLoc;
-	local Pawn PawnOwner, POther;
-	local PlayerPawn PPOther;
+	local Pawn PawnOwner;
 	local bbPlayer bbP;
 	local vector Momentum;
 
@@ -336,8 +334,6 @@ function ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vect
 	}
 
 	PawnOwner = Pawn(Owner);
-	POther = Pawn(Other);
-	PPOther = PlayerPawn(Other);
 
 	realLoc = Owner.Location + CalcDrawOffset();
 	DoShellCase(PlayerPawn(Owner), realLoc + 20 * X + FireOffset.Y * Y + Z, X,Y,Z);
@@ -571,14 +567,10 @@ Begin:
 function Finish()
 {
 	local Pawn PawnOwner;
-	local bool bForce, bForceAlt;
-
 
 	if ( (Pawn(Owner).bFire!=0) && (FRand() < 0.6) )
 		Timer();
 
-	bForce = bForceFire;
-	bForceAlt = bForceAltFire;
 	bForceFire = false;
 	bForceAltFire = false;
 
@@ -618,5 +610,4 @@ defaultproperties
 {
     bNewNet=True
     BodyHeight=0.66
-    zzWin=24
 }

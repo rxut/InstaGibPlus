@@ -35,7 +35,7 @@ static function Play(
 	}
 
 	if (default.bPlayBeam)
-		PlayBeam(Player, Settings, SourcePRI, SmokeLocation, HitLocation, HitNormal);
+		PlayBeam(Player, Settings, SourcePRI, SmokeLocation, HitLocation);
 	if (default.bPlayRing)
 		PlayRing(Player, Settings, SourcePRI, HitLocation, HitNormal);
 }
@@ -45,8 +45,7 @@ static function PlayBeam(
 	ClientSettings Settings,
 	PlayerReplicationInfo SourcePRI,
 	vector SmokeLocation,
-	vector HitLocation,
-	vector HitNormal
+	vector HitLocation
 ) {
 	local ClientSuperShockBeam Smoke;
 	local Vector DVector;

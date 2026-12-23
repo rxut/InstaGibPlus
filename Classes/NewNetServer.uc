@@ -1,6 +1,5 @@
 class NewNetServer extends Info config(InstaGibPlus);
 
-var Mutator AceMut;
 var class<ST_Mutator> cM;
 var globalconfig bool bEnabled;
 var globalconfig bool bUTPureEnabled;
@@ -10,15 +9,6 @@ function PostBeginPlay()
 	SpawnUTPure();
 	Log("NewNetServer Post Begin Play");
 	Super.PostBeginPlay();
-}
-
-function Mutator GetAceMut()
-{
-	if (AceMut == None)
-		ForEach AllActors(class'Mutator', AceMut)
-			if (Caps(String(AceMut.Class.Name)) == "ACEMUTATOR")
-				break;
-	return AceMut;
 }
 
 function SpawnUTPure()

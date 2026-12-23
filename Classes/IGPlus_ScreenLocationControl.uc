@@ -20,14 +20,6 @@ function GetLocation(out float X, out float Y) {
 	Y = LocationY;
 }
 
-function float GetLocationX() {
-	return LocationX;
-}
-
-function float GetLocationY() {
-	return LocationY;
-}
-
 function BeforePaint(Canvas C, float X, float Y) {
 	local float ScreenAspectRatio;
 	local float WindowAspectRatio;

@@ -5,7 +5,6 @@ var Vector CDO;
 var float yMod;
 var float LastFiredTime;
 
-var IGPlus_WeaponImplementation WImp;
 var WeaponSettingsRepl WSettings;
 
 simulated final function WeaponSettingsRepl FindWeaponSettings() {
@@ -27,9 +26,6 @@ simulated final function WeaponSettingsRepl GetWeaponSettings() {
 
 simulated function PostBeginPlay() {
 	super(ShockRifle).PostBeginPlay();
-
-	foreach AllActors(class'IGPlus_WeaponImplementation', WImp)
-		break;
 }
 
 simulated function RenderOverlays(Canvas Canvas)

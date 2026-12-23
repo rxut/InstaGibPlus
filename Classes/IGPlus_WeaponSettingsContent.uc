@@ -1169,8 +1169,7 @@ function UWindowLabelControl CreateSeparator(string T, optional string HT) {
 function IGPlus_PasswordComboBox CreatePasswordComboBox(
 	string T,
 	optional string HT,
-	optional bool bCanEdit,
-	optional float EditBoxWidth
+	optional bool bCanEdit
 ) {
 	local IGPlus_PasswordComboBox Cmb;
 
@@ -1180,12 +1179,6 @@ function IGPlus_PasswordComboBox CreatePasswordComboBox(
 	Cmb.SetFont(F_Normal);
 	Cmb.Align = TA_Left;
 	Cmb.SetEditable(bCanEdit);
-
-	if (EditBoxWidth > 0) {
-		Cmb.EditBoxWidthFraction = 0.5;
-		Cmb.EditBoxMinWidth = EditBoxWidth;
-		Cmb.EditBoxMaxWidth = EditBoxWidth;
-	}
 
 	ControlOffset += LineSpacing;
 

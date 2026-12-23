@@ -233,14 +233,14 @@ state ClientFiring {
 			return;
 
 		if (Pawn(Owner).bFire == 0) {
-			ClientTraceFire(0);
+			ClientTraceFire();
 			PlayFiring();
 			GotoState('ClientFireBlast');
 		}
 	}
 }
 
-simulated function ClientTraceFire(float Accuracy) {
+simulated function ClientTraceFire() {
 	local vector HitLocation, HitNormal, StartTrace, EndTrace, X, Y, Z;
 	local actor Other;
 	local bbPlayer P;
@@ -428,13 +428,10 @@ function ProcessAltTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, V
 {
 	local vector realLoc;
 	local float scale;
-	local Pawn PawnOwner;
 	local vector Momentum;
 
 	if ( (Other == None) || (Other == Owner) || (Other == self) || (Owner == None) )
 		return;
-
-	PawnOwner = Pawn(Owner);
 
 	realLoc = Owner.Location + CalcDrawOffset();
 	scale = VSize(realLoc - HitLocation)/180;

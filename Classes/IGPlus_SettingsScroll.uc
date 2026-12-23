@@ -20,7 +20,6 @@ var localized string ServerTabToolTip;
 var localized string WeaponTabText;
 var localized string WeaponTabToolTip;
 
-var class<UWindowDialogClientWindow> ClientTabClass;
 var class<UWindowDialogClientWindow> ServerTabClass;
 var class<UWindowDialogClientWindow> WeaponTabClass;
 var ESettingsTab ActiveTab;
@@ -253,7 +252,6 @@ defaultproperties
 {
 	ClientClass=class'IGPlus_SettingsContent'
 	FixedAreaClass=class'UWindowDialogClientWindow'
-	ClientTabClass=class'IGPlus_SettingsContent'
 	ServerTabClass=class'IGPlus_ServerSettingsContent'
 	WeaponTabClass=class'IGPlus_WeaponSettingsContent'
 

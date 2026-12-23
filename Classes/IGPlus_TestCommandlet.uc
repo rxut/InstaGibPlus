@@ -526,7 +526,7 @@ function TestFireOrder() {
 // Tick Interpolation: the tick position a shot reports, and the tick number
 // of an update from its low 8 bits.
 function TestTickInterp() {
-	local int P, Q;
+	local int P;
 
 	P = class'bbPlayer'.static.IGPlus_TI_Pack(70000.5);
 	LogTestResult(P < 0 && Abs(class'bbPlayer'.static.IGPlus_TI_Unpack(P, 70003) - 70000.5) < 0.005,

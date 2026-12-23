@@ -905,7 +905,6 @@ var IGPlus_ServerMove IGPlus_ABHead; // the queue, oldest first
 var int IGPlus_ABCount;
 var float IGPlus_ABDelay;           // how far the playout clock is behind the client's clock
 var float IGPlus_ABClockTime;       // Level.TimeSeconds of the clock's last advance
-var float IGPlus_ABLastRun;         // Level.TimeSeconds a queued move last ran
 var float IGPlus_ABOverNow;         // time above the cap in the stall going on
 var float IGPlus_ABNewestTS;        // newest move that arrived
 var float IGPlus_ABMoveLen;         // the client's usual move interval (average move length)
@@ -8345,7 +8344,6 @@ function IGPlus_ABIntercept(
 		IGPlus_ABHeld = false;
 		IGPlus_ABDelay = FMin(Late, IGPlus_ABMaxDelay());
 		IGPlus_ABClockTime = Level.TimeSeconds;
-		IGPlus_ABLastRun = ServerTimeStamp;
 		IGPlus_ABOverNow = 0.0;
 		IGPlus_ABEnterTime = Level.TimeSeconds;
 		IGPlus_ABStatEnters++;
@@ -8426,7 +8424,6 @@ function IGPlus_ABRunHead() {
 	SM.Next = none;
 	IGPlus_ABCount--;
 	IGPlus_ABHeld = false;
-	IGPlus_ABLastRun = Level.TimeSeconds;
 	IGPlus_ABPlaying = true;
 	// A translocator action that came for a newer move waits for it too.
 	RedoTS = IGPlus_DetRedoMoreTS;
@@ -9303,13 +9300,13 @@ function xxRememberPosition()
 
 }
 
-function bool xxCloseEnough(vector HitLoc, optional int HitRadius)
+function bool xxCloseEnough(vector HitLoc)
 {
 	local int i, MaxHitError;
 	local vector Loc;
 	local bbOldMovementInfo MI;
 
-	MaxHitError = zzUTPure.Settings.MaxHitError + HitRadius;
+	MaxHitError = zzUTPure.Settings.MaxHitError;
 
 	if (VSize(HitLoc - Location) < MaxHitError)
 		return true;
@@ -10459,7 +10456,7 @@ simulated function bool IGPlus_HasClientHitResponse() {
 	return false;
 }
 
-function bool xxWeaponIsNewNet( optional bool bAlt )
+function bool xxWeaponIsNewNet()
 {
 	if (Weapon == None)
 		return false;
@@ -10849,7 +10846,7 @@ exec function AltFire( optional float F )
 	local bool bRouteClientNN;
 
 	xxEnableCarcasses();
-	bRouteClientNN = Role < ROLE_Authority && GameReplicationInfo.GameEndedComments == "" && bNewNet && xxWeaponIsNewNet(true);
+	bRouteClientNN = Role < ROLE_Authority && GameReplicationInfo.GameEndedComments == "" && bNewNet && xxWeaponIsNewNet();
 
 	if (Weapon != none) {
 		if (Level.NetMode == NM_Client)
@@ -12206,7 +12203,7 @@ function IGPlus_DetFillMoveBinding(IGPlus_SavedMove M) {
 	M.DetChargeData = IGPlus_GetDetChargeData();
 }
 
-function IGPlus_SavedMove PickRedundantMove(IGPlus_SavedMove Old, IGPlus_SavedMove M, vector Accel, EDodgeDir DodgeMove) {
+function IGPlus_SavedMove PickRedundantMove(IGPlus_SavedMove Old, IGPlus_SavedMove M, vector Accel) {
 	if (M.bPressedJump || (bDodging && M.DodgeMove >= DODGE_Left && M.DodgeMove <= DODGE_Back)) {
 		return M;
 	}
@@ -12667,10 +12664,10 @@ function xxReplicateMove(
 	{
 		LastMove = IGPlus_SavedMove(SavedMoves);
 		while (LastMove.NextMove != none) {
-			OldMove = PickRedundantMove(OldMove, LastMove, NewAccel, DodgeMove);
+			OldMove = PickRedundantMove(OldMove, LastMove, NewAccel);
 			LastMove = IGPlus_SavedMove(LastMove.NextMove);
 		}
-		OldMove = PickRedundantMove(OldMove, LastMove, NewAccel, DodgeMove);
+		OldMove = PickRedundantMove(OldMove, LastMove, NewAccel);
 	}
 
 	if ( PendingMove == None ) {
@@ -13108,29 +13105,6 @@ function IGPlus_SendShotCopy() {
 	IGPlus_ShotCopyTS = 0.0;
 }
 
-simulated function bool xxUsingDefaultWeapon()
-{
-	local int x;
-	local name W;
-
-	if (Weapon == None || zzUTPure == None)
-		return false;
-
-	if (Weapon.IsA(zzDefaultWeapon))
-		return true;
-
-	for (x = 0; x < 8; x++)
-	{
-		W = zzUTPure.zzDefaultWeapons[x];
-		if (W == '')
-			continue;
-		if (Weapon.Class.Name == W)
-			return true;
-	}
-
-	return false;
-}
-
 exec function ThrowWeapon()
 {
 	if( Weapon==None || (Weapon.Class==Level.Game.BaseMutator.MutatedDefaultWeapon())
@@ -13280,7 +13254,7 @@ exec function enableDebugData(bool b) {
 
 // Client, Auto Debug Data, from the match end: our own file. It closes once
 // debug data is off and every line is in.
-function IGPlus_DebugUpPump(float DeltaTime) {
+function IGPlus_DebugUpPump() {
 	local int n, i;
 	local string T;
 
@@ -14447,7 +14421,6 @@ final function IGPlus_DamageEvent_Add(PlayerReplicationInfo Enemy, int Damage, n
 	Event.Enemy = Enemy;
 	Event.Damage = Damage;
 	Event.DamageType = DamageType;
-	Event.TimeStamp = Level.TimeSeconds;
 
 	IGPlus_DamageEvent_Insert(Event);
 }
@@ -14500,7 +14473,7 @@ function TakeDamage( int Damage, Pawn InstigatedBy, Vector HitLocation,
 {
 	local int actualDamage;
 	local bool bAlreadyDead;
-	local int ModifiedDamage1, ModifiedDamage2;
+	local int ModifiedDamage1;
 
 	if ( Role < ROLE_Authority )
 	{
@@ -14550,8 +14523,6 @@ function TakeDamage( int Damage, Pawn InstigatedBy, Vector HitLocation,
 	else if ( (ReducedDamageType == 'All') ||
 		((ReducedDamageType != '') && (ReducedDamageType == damageType)) )
 		actualDamage = float(actualDamage) * (1 - ReducedDamagePct);
-
-	ModifiedDamage2 = actualDamage;		// This is post-armor and such.
 
 	if ( Level.Game.DamageMutator != None )
 		Level.Game.DamageMutator.MutatorTakeDamage( ActualDamage, Self, InstigatedBy, HitLocation, Momentum, DamageType );
@@ -16483,7 +16454,7 @@ function xxDoShot()
 	zzbReportScreenshot = false;
 }
 
-simulated function bool ClientCannotShoot(optional Weapon W, optional byte Mode, optional bool bIgnoreFireTime)
+simulated function bool ClientCannotShoot()
 {
 	local bool bCant;
 	local name WeapState;
@@ -16802,7 +16773,7 @@ function xxPlayerTickEvents(float DeltaTime)
 			enableDebugData(false);
 	}
 	if (IGPlus_AutoDebugStarted && Level.NetMode == NM_Client)
-		IGPlus_DebugUpPump(DeltaTime);
+		IGPlus_DebugUpPump();
 
 	// Recording a client demo: our clock goes into it from its first frame
 	// (IGPlus_ClientDemoClock). After AutoDemo, which may just have started one.
@@ -17786,7 +17757,7 @@ simulated event Tick(float DeltaTime) {
 	}
 
 	if (IGPlus_SDIsServerDemoProxy())
-		IGPlus_SDPlaybackTick(DeltaTime);
+		IGPlus_SDPlaybackTick();
 
 	// The record's link to this body arrives once. If it came before the body
 	// did, it is empty for good, and every loop over the player list skips us.
@@ -20244,16 +20215,6 @@ local string pkg, SkinItem, MeshName;
 		}
 		return False;
 	}
-}
-
-static function string xxGetClass(string zzClassname)
-{
-	local string zzcls;
-	local int zzP;
-
-	zzcls = Caps(zzClassname);
-	zzP = instr(zzcls,".");
-	return left(zzcls,zzP);
 }
 
 simulated function xxClientDoEndShot()
@@ -22911,7 +22872,7 @@ simulated function vector IGPlus_SDServerLocation() {
 }
 
 // Playback, every frame (simulated Tick), after this frame's demo data.
-simulated function IGPlus_SDPlaybackTick(float DeltaTime) {
+simulated function IGPlus_SDPlaybackTick() {
 	local IGPlus_DemoClock C;
 	local int Idx;
 
@@ -24945,8 +24906,6 @@ defaultproperties
 {
 	bNewNet=True
 	HUDInfo=1
-	bIsFinishedLoading=False
-	bDrawDebugData=False
 	TimeBetweenNetUpdates=0.01
 	DodgeSpeedXY=600
 	DodgeSpeedZ=210
@@ -24963,9 +24922,6 @@ defaultproperties
 
 	IGPlus_ZoomToggle_SensitivityFactorX=1.0
 	IGPlus_ZoomToggle_SensitivityFactorY=1.0
-
-	LocalExtrapolationOwnPingFactor=0.0
-	LocalExtrapolationOtherPingFactor=0.0
 
 	IGPlus_EnableDualButtonSwitch=True
 

@@ -7,10 +7,7 @@ class ST_UT_FlakCannon extends UT_FlakCannon;
 var IGPlus_WeaponImplementation WImp;
 var WeaponSettingsRepl WSettings;
 
-var class<ST_UTChunk> ChunkClasses[4];
-
 var ST_FlakSlug LocalSlugDummy;
-var bool IGPlus_bLocalSlugGone;    // our copy hit something before the server's arrived
 
 // Det deterministic fire state
 var float NextDetFireTS;
@@ -721,7 +718,6 @@ simulated function SpawnClientSideSlug()
         LocalSlugDummy.bClientVisualOnly = true;
         // Hits walls like the server's will (and stops there, ST_FlakSlug):
         // the server's takes over where it is.
-        IGPlus_bLocalSlugGone = false;
         LocalSlugDummy.SetCollision(false, false, false);
         // Floor: 25% slack over the RTT is under one net update at low ping.
         LocalSlugDummy.LifeSpan = FMax(0.15, PawnOwner.PlayerReplicationInfo.Ping * 0.00125) * Level.TimeDilation;
@@ -816,8 +812,4 @@ simulated function PlayPostSelect() {
 }
 
 defaultproperties {
-	ChunkClasses(0)=class'ST_UTChunk1'
-	ChunkClasses(1)=class'ST_UTChunk2'
-	ChunkClasses(2)=class'ST_UTChunk3'
-	ChunkClasses(3)=class'ST_UTChunk4'
 }

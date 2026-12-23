@@ -1,28 +1,6 @@
 class bbTournamentMale extends bbPlayer
 	abstract;
 
-var(Sounds) Sound DeathsFemale[6];
-
-function xxPlayDyingSound()
-{
-    local int rnd;
-
-    if ( HeadRegion.Zone.bWaterZone )
-    {
-        if ( FRand() < 0.5 )
-            PlaySound(UWHit1, SLOT_Pain,16,,,Frand()*0.2+0.9);
-        else
-            PlaySound(UWHit2, SLOT_Pain,16,,,Frand()*0.2+0.9);
-        return;
-    }
-
-    rnd = Rand(6);
-	PlaySound(DeathsFemale[rnd], SLOT_Talk, 16);
-	PlaySound(DeathsFemale[rnd], SLOT_Pain, 16);
-    
-}
-
-
 function PlayDying(name DamageType, vector HitLoc)
 {
 	local int rnd;
@@ -155,12 +133,6 @@ defaultproperties
      Deaths(3)=Sound'Botpack.deathc4'
      Deaths(4)=Sound'Botpack.deathc53'
      Deaths(5)=Sound'Botpack.deathc53'
-	 DeathsFemale(0)=Sound'Botpack.death1d'
-     DeathsFemale(1)=Sound'Botpack.death2a'
-     DeathsFemale(2)=Sound'Botpack.death3c'
-     DeathsFemale(3)=Sound'Botpack.decap01'
-     DeathsFemale(4)=Sound'Botpack.death41'
-     DeathsFemale(5)=Sound'Botpack.death42'
      drown=Sound'Botpack.drownM02'
      breathagain=Sound'Botpack.gasp02'
      HitSound3=Sound'Botpack.injurM04'
