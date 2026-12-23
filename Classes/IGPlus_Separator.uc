@@ -16,18 +16,6 @@ function BeforePaint(Canvas C, float X, float Y)
 	TextY = (WinHeight - H) / 2;
 
 	TextSize(C, SeparatorChar, SeparatorWidth, H);
-
-	switch (Align) {
-		case TA_Left:
-			break;
-		case TA_Center:
-			TextX = (WinWidth - TextWidth)/2;
-			break;
-		case TA_Right:
-			TextX = WinWidth - TextWidth;
-			break;
-	}
-
 }
 
 function Paint(Canvas C, float X, float Y)
@@ -43,49 +31,16 @@ function Paint(Canvas C, float X, float Y)
 	C.DrawColor = TextColor;
 	C.Font = Root.Fonts[Font];
 
-	switch (Align) {
-		case TA_Left:
-			W = WinWidth - TextWidth;
-			PosX = TextWidth;
-			if (Text != "") {
-				W -= SeparatorSpacing;
-				PosX += SeparatorSpacing;
-			}
-			SeparatorString = class'StringUtils'.static.RepeatString(W/SeparatorWidth, SeparatorChar);
-			ClipText(C, PosX + (W - Len(SeparatorString)*SeparatorWidth), TextY, SeparatorString);
-			break;
-
-		case TA_Center:
-			W = TextX;
-			if (Text != "") {
-				W -= SeparatorSpacing;
-			}
-			SeparatorString = class'StringUtils'.static.RepeatString(W/SeparatorWidth, SeparatorChar);
-			ClipText(C, 0, TextY, SeparatorString);
-			ClipText(C, WinWidth - Len(SeparatorString)*SeparatorWidth, TextY, SeparatorString);
-			break;
-
-		case TA_Right:
-			W = TextX;
-			if (Text != "")
-				W -= SeparatorSpacing;
-			ClipText(C, 0, TextY, class'StringUtils'.static.RepeatString(W/SeparatorWidth, SeparatorChar));
-			break;
+	W = WinWidth - TextWidth;
+	PosX = TextWidth;
+	if (Text != "") {
+		W -= SeparatorSpacing;
+		PosX += SeparatorSpacing;
 	}
+	SeparatorString = class'StringUtils'.static.RepeatString(W/SeparatorWidth, SeparatorChar);
+	ClipText(C, PosX + (W - Len(SeparatorString)*SeparatorWidth), TextY, SeparatorString);
 
 	class'CanvasUtils'.static.RestoreCanvas(C);
-}
-
-function MouseLeave()
-{
-	Super.MouseLeave();
-	if(HelpText != "") ToolTip("");
-}
-
-function MouseEnter()
-{
-	Super.MouseEnter();
-	if(HelpText != "") ToolTip(HelpText);
 }
 
 defaultproperties {

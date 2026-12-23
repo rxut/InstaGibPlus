@@ -33,86 +33,30 @@ function BeforePaint(Canvas C, float X, float Y) {
 	ScreenAspectRatio = float(C.SizeX) / float(C.SizeY);
 	WindowAspectRatio = FreeWidth / WinHeight;
 
-	switch(Align) {
-		case TA_Left:
-			if (WindowAspectRatio < ScreenAspectRatio) {
-				ActiveRegion.W = FreeWidth;
-				ActiveRegion.H = FreeWidth / ScreenAspectRatio;
-				ActiveRegion.X = TextWidth;
-				ActiveRegion.Y = (WinHeight - ActiveRegion.H) / 2;
-			} else {
-				ActiveRegion.W = WinHeight * ScreenAspectRatio;
-				ActiveRegion.H = WinHeight;
-				ActiveRegion.X = (WinWidth - ActiveRegion.W);
-				ActiveRegion.Y = 0.0;
-			}
-			TextX = 0.0;
-			TextY = ActiveRegion.Y;
-			break;
-
-		case TA_Center:
-			if (WindowAspectRatio < ScreenAspectRatio) {
-				ActiveRegion.W = FreeWidth;
-				ActiveRegion.H = FreeWidth / ScreenAspectRatio;
-				ActiveRegion.X = WinWidth - TextWidth + TextMargin;
-				ActiveRegion.Y = (WinHeight - ActiveRegion.H) / 2;
-			} else {
-				ActiveRegion.W = WinHeight * ScreenAspectRatio;
-				ActiveRegion.H = WinHeight;
-				ActiveRegion.X = (FreeWidth - ActiveRegion.W) / 2;
-				ActiveRegion.Y = 0.0;
-			}
-
-			TextX = ActiveRegion.X + ActiveRegion.W + TextMargin;
-			TextY = ActiveRegion.Y;
-			break;
-
-		case TA_Right:
-			ActiveRegion.X = 0.0;
-
-			if (WindowAspectRatio < ScreenAspectRatio) {
-				ActiveRegion.W = FreeWidth;
-				ActiveRegion.H = FreeWidth / ScreenAspectRatio;
-				ActiveRegion.Y = (WinHeight - ActiveRegion.H) / 2;
-			} else {
-				ActiveRegion.Y = 0.0;
-				ActiveRegion.W = WinHeight * ScreenAspectRatio;
-				ActiveRegion.H = WinHeight;
-			}
-			TextX = WinWidth-TextWidth+TextMargin;
-			TextY = ActiveRegion.Y;
-			break;
+	if (WindowAspectRatio < ScreenAspectRatio) {
+		ActiveRegion.W = FreeWidth;
+		ActiveRegion.H = FreeWidth / ScreenAspectRatio;
+		ActiveRegion.X = TextWidth;
+		ActiveRegion.Y = (WinHeight - ActiveRegion.H) / 2;
+	} else {
+		ActiveRegion.W = WinHeight * ScreenAspectRatio;
+		ActiveRegion.H = WinHeight;
+		ActiveRegion.X = (WinWidth - ActiveRegion.W);
+		ActiveRegion.Y = 0.0;
 	}
+	TextX = 0.0;
+	TextY = ActiveRegion.Y;
 }
 
 function Paint(Canvas C, float X, float Y) {
-	local string TempText;
 	class'CanvasUtils'.static.SaveCanvas(C);
 
 	C.Style = 1; // STY_Normal
 
 	C.DrawColor = TextColor;
-	switch(Align) {
-		case TA_Left:
-		case TA_Center:
-			ClipText(C, TextX, TextY, Text);
-			ClipText(C, TextX, TextY+TextHeight+TextMargin, "X:"@LocationX);
-			ClipText(C, TextX, TextY+2*(TextHeight+TextMargin), "Y:"@LocationY);
-			break;
-
-		case TA_Right:
-			ClipText(C, TextX, TextY, Text);
-
-			TempText = "X:"@LocationX;
-			TextSize(C, TempText, TextWidth, TextHeight);
-			ClipText(C, WinWidth-TextWidth, TextY+TextHeight+TextMargin, TempText);
-
-			TempText = "Y:"@LocationY;
-			TextSize(C, TempText, TextWidth, TextHeight);
-			ClipText(C, WinWidth-TextWidth, TextY+2*(TextHeight+TextMargin), TempText);
-			break;
-
-	}
+	ClipText(C, TextX, TextY, Text);
+	ClipText(C, TextX, TextY+TextHeight+TextMargin, "X:"@LocationX);
+	ClipText(C, TextX, TextY+2*(TextHeight+TextMargin), "Y:"@LocationY);
 
 	C.DrawColor.R = 0;
 	C.DrawColor.G = 0;

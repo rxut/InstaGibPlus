@@ -444,32 +444,26 @@ function SendMutateCommand(string Cmd) {
 	P.Mutate(Cmd);
 }
 
-function SendServerSetting(string Key, string Value, optional bool bSendFeedback) {
-	if (bSendFeedback)
-		SendMutateCommand("IGPlusServerSet "$Key$" "$Value);
-	else
-		SendMutateCommand("IGPlusServerSetSilent "$Key$" "$Value);
+function SendServerSetting(string Key, string Value) {
+	SendMutateCommand("IGPlusServerSet "$Key$" "$Value);
 }
 
 function bool AreServerSettingValuesEqual(string ValueA, string ValueB) {
 	return Caps(class'StringUtils'.static.Trim(ValueA)) == Caps(class'StringUtils'.static.Trim(ValueB));
 }
 
-function bool SaveServerSettingIfChanged(ServerSettings S, string Key, string Value) {
+function SaveServerSettingIfChanged(ServerSettings S, string Key, string Value) {
 	local string CurrentValue;
 
 	if (S != none)
 		CurrentValue = S.GetPropertyText(Key);
 
 	if (S == none || AreServerSettingValuesEqual(CurrentValue, Value) == false) {
-		// Use the non-silent command only for changed values so admins get a concise confirmation.
-		SendServerSetting(Key, Value, true);
+		// Only changed values are sent: the server answers each one with a message.
+		SendServerSetting(Key, Value);
 		if (S != none)
 			S.SetPropertyText(Key, Value);
-		return true;
 	}
-
-	return false;
 }
 
 function string JitterBoundingModeIndexToValue(int Index) {
@@ -615,8 +609,7 @@ function SaveBoxIfOpen(ServerSettings S, string Key, UWindowCheckbox Chk) {
 // Input Replication turns off what is built on the normal move path
 // (ServerSettings.*Active).
 // Those boxes show it: unticked and grayed out, with the reason as help. Runs
-// when the window loads and when the Input Replication or Tick Interpolation
-// box is clicked.
+// when the window loads and when the Input Replication box is clicked.
 function ApplyServerLocks() {
 	local ServerSettings S;
 	local bool bIR;
@@ -779,10 +772,6 @@ function IGPlus_EditControl CreateEdit(
 	}
 
 	switch(ECT) {
-		case ECT_Text:
-			Edit.SetNumericOnly(false);
-			Edit.SetNumericFloat(false);
-			break;
 		case ECT_Integer:
 			Edit.SetNumericOnly(true);
 			Edit.SetNumericFloat(false);
@@ -1381,7 +1370,7 @@ function BeforePaint(Canvas C, float X, float Y) {
 function Notify(UWindowDialogControl C, byte E) {
 	super.Notify(C, E);
 
-	if (E == DE_Change && (C == Chk_bEnableInputReplication || C == Chk_bEnableTickInterpolation))
+	if (E == DE_Change && C == Chk_bEnableInputReplication)
 		ApplyServerLocks();
 	if (E == DE_Click && C == Btn_AdminAuth) {
 		if (HasServerAdminAccess())

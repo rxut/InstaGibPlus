@@ -179,8 +179,6 @@ function Created() {
 	FixedArea.WinHeight = 2*FixedPaddingY + 16;
 
 	ClientTabArea = ClientArea;
-	EnsureServerTabArea();
-	EnsureWeaponTabArea();
 
 	ActiveTab = ST_Weapon;
 	SetActiveTab(ST_Client);

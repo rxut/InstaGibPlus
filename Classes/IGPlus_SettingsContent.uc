@@ -623,11 +623,8 @@ function IGPlus_EditControl CreateEdit(
 	string T,
 	optional string HT,
 	optional int MaxLength, // 255 is default
-	optional float EditBoxWidth // 100 is default
+	optional float EditBoxWidth
 ) {
-	if (EditBoxWidth <= 0)
-		return CreateEditResizable(ECT, T, 0.5, 0, MaxInt, HT, MaxLength);
-
 	return CreateEditResizable(ECT, T, 0.5, EditBoxWidth, EditBoxWidth, HT, MaxLength);
 }
 
@@ -692,9 +689,6 @@ function IGPlus_ComboBox CreateComboBox(
 	optional bool bCanEdit,
 	optional float EditBoxWidth
 ) {
-	if (EditBoxWidth <= 0)
-		return CreateComboBoxResizable(T, 0.5, 0, MaxInt, HT, bCanEdit);
-
 	return CreateComboBoxResizable(T, 0.5, EditBoxWidth, EditBoxWidth, HT, bCanEdit);
 }
 
@@ -1331,7 +1325,6 @@ function LoadOtherPlayersDrawing() {
 	Lbl_LocationOffsetFixNote.SetText("");
 	if (bOwnWay) {
 		Lbl_LocationOffsetFixNote.SetText(LocationOffsetFixNoteText);
-		Lbl_LocationOffsetFixNote.SetHelpText(LocationOffsetFixNoteText);
 	}
 }
 

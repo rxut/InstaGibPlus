@@ -726,31 +726,25 @@ function SendMutateCommand(string Cmd) {
 	P.Mutate(Cmd);
 }
 
-function SendWeaponSetting(string Key, string Value, optional bool bSendFeedback) {
-	if (bSendFeedback)
-		SendMutateCommand("IGPlusWeaponSet "$Key$" "$Value);
-	else
-		SendMutateCommand("IGPlusWeaponSetSilent "$Key$" "$Value);
+function SendWeaponSetting(string Key, string Value) {
+	SendMutateCommand("IGPlusWeaponSet "$Key$" "$Value);
 }
 
 function bool AreWeaponSettingValuesEqual(string ValueA, string ValueB) {
 	return Caps(class'StringUtils'.static.Trim(ValueA)) == Caps(class'StringUtils'.static.Trim(ValueB));
 }
 
-function bool SaveWeaponSettingIfChanged(WeaponSettings S, string Key, string Value) {
+function SaveWeaponSettingIfChanged(WeaponSettings S, string Key, string Value) {
 	local string CurrentValue;
 
 	if (S != none)
 		CurrentValue = S.GetPropertyText(Key);
 
 	if (S == none || AreWeaponSettingValuesEqual(CurrentValue, Value) == false) {
-		SendWeaponSetting(Key, Value, true);
+		SendWeaponSetting(Key, Value);
 		if (S != none)
 			S.SetPropertyText(Key, Value);
-		return true;
 	}
-
-	return false;
 }
 
 function RequestWeaponSettings(optional bool bForce) {
@@ -1118,10 +1112,6 @@ function IGPlus_EditControl CreateEdit(
 	}
 
 	switch(ECT) {
-		case ECT_Text:
-			Edit.SetNumericOnly(false);
-			Edit.SetNumericFloat(false);
-			break;
 		case ECT_Integer:
 			Edit.SetNumericOnly(true);
 			Edit.SetNumericFloat(false);

@@ -67,10 +67,6 @@ function Paint(Canvas C, float X, float Y) {
 	TextSize(C, Display, FullW, H);
 	TextSize(C, Left(Display, CaretOffset), W, H);
 
-	C.DrawColor.R = 255;
-	C.DrawColor.G = 255;
-	C.DrawColor.B = 255;
-
 	if (Offset < 0 && FullW <= WinWidth - 2)
 		Offset = 0;
 	else if (W + Offset < 0 || (Offset < 0 && FullW > WinWidth - 2 && W - H + Offset < 0))
