@@ -181,6 +181,7 @@ var localized string MoreInformationText;
 	var UWindowCheckbox Chk_ForceModels;
 	var localized string ForceModelsText;
 	var localized string ForceModelsHelp;
+	var localized string ForceModelsOffText;
 
 	var UWindowCheckbox Chk_DemoShowRealModels;
 	var localized string DemoShowRealModelsText;
@@ -1174,6 +1175,7 @@ function Save() {
 	if (bLoadSucceeded == false)
 		return;
 
+	P = bbPlayer(GetPlayerOwner());
 	Settings.bShootDead = Chk_ShootDead.bChecked;
 	Settings.bDoEndShot = Chk_DoEndShot.bChecked;
 	Settings.bUnlitSkins = Chk_UnlitSkins.bChecked;
@@ -1215,6 +1217,12 @@ function Save() {
 	Settings.DemoPath = Edit_DemoPath.GetValue();
 	Settings.DemoChar = Edit_DemoChar.GetValue();
 
+	if (Settings.bForceModels != Chk_ForceModels.bChecked && P != none) {
+		if (Chk_ForceModels.bChecked)
+			P.xxServerSetForceModels(true);
+		else if (P.zzbForceModels)
+			P.ClientMessage(ForceModelsOffText);
+	}
 	Settings.bForceModels = Chk_ForceModels.bChecked;
 	Settings.bDemoShowRealModels = Chk_DemoShowRealModels.bChecked;
 	Settings.DesiredSkin = Cmb_DesiredSkin.GetSelectedIndex() - 1;
@@ -1300,7 +1308,6 @@ function Save() {
 	Settings.bTranslocatorUseClientSideAnimations = Chk_TranslocatorUseClientSideAnimations.bChecked;
 
 	// Update replicated weapon settings data so server gets changes immediately
-	P = bbPlayer(GetPlayerOwner());
 	if (P != none) {
 		P.UpdateReplicatedWeaponSetting("bBioUseClientSideAnimations", Chk_BioUseClientSideAnimations.bChecked);
 		P.UpdateReplicatedWeaponSetting("bShockBeamUseClientSideAnimations", Chk_ShockBeamUseClientSideAnimations.bChecked);
@@ -1469,6 +1476,7 @@ defaultproperties
 
 		ForceModelsText="Enable Forcing Skins"
 		ForceModelsHelp="If checked, enables forcing of skins of other players"
+		ForceModelsOffText="Forced skins turn off on the next map or when you reconnect, unless the server forces them."
 
 		DemoShowRealModelsText="Show Real Skins In Demos"
 		DemoShowRealModelsHelp="If checked, demos show the skins players actually used, even if the recording player forced skins"
