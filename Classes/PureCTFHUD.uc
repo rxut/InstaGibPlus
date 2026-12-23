@@ -115,7 +115,6 @@ simulated function DrawStatus(Canvas Canvas)
 			else
 				Canvas.DrawColor = HUDColor;
 			Canvas.DrawTile(Doll, 128*StatScale, 256*StatScale, 0, 0, 128.0, 256.0);
-			Canvas.DrawColor = HUDColor;
 			if ( bShieldBelt )
 			{
 				Canvas.DrawColor = BaseColor;
@@ -163,7 +162,6 @@ simulated function DrawStatus(Canvas Canvas)
 			}
 		}
 	}
-	Canvas.DrawColor = HUDColor;
 	if ( bHideStatus && bHideAllWeapons )
 	{
 		X = 0.5 * Canvas.ClipX;

@@ -2390,7 +2390,6 @@ function xxDied(pawn zzP)
 		// Discard all inventory
 		Level.Game.DiscardInventory(zzP);
 
-		Velocity.Z *= 1.3;
 		if ( zzP.Gibbed('Suicided') )
 		{
 			zzP.SpawnGibbedCarcass();

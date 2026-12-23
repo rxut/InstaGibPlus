@@ -226,7 +226,6 @@ function bool ReplaceWith(actor Other, string aClassName)
 		Inventory(A).ThirdPersonScale = Inventory(Other).ThirdPersonScale;
 		Inventory(A).StatusIcon = Inventory(Other).StatusIcon;
 		Inventory(A).Icon = Inventory(Other).Icon;
-		Inventory(A).PickupSound = Inventory(Other).PickupSound;
 		Inventory(A).RespawnSound = Inventory(Other).RespawnSound;
 		Inventory(A).PickupMessageClass = Inventory(Other).PickupMessageClass;
 		Inventory(A).ItemMessageClass = Inventory(Other).ItemMessageClass;

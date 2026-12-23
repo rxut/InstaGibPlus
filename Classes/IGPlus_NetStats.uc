@@ -100,8 +100,6 @@ function RenderTexture(ScriptedTexture T) {
 			FTColor = Green;
 
 		DrawBar(T, Y+FrameTimeSize-FT, FT, FTColor);
-		Y += FrameTimeSize;
-		Y += 10.0;
 	}
 }
 

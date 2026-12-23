@@ -14,13 +14,11 @@ simulated function Tick(float DeltaTime) {
 	if (bHidden || (Level.NetMode == NM_DedicatedServer) || (Owner == None))
 		return;
 
-	if (Owner != none) {
-	    IdealFatness = Owner.Fatness; // Convert to int for safety.
-		bHidden = Owner.bHidden;
-		PrePivot = Owner.PrePivot;
-		Mesh = Owner.Mesh;
-		DrawScale = Owner.DrawScale;
-	}
+	IdealFatness = Owner.Fatness; // Convert to int for safety.
+	bHidden = Owner.bHidden;
+	PrePivot = Owner.PrePivot;
+	Mesh = Owner.Mesh;
+	DrawScale = Owner.DrawScale;
 	IdealFatness += FatnessOffset;
 
 	if (Fatness > IdealFatness)

@@ -31,11 +31,8 @@ function SpawnUTPure()
 		Log("Failed to start NewNet!");
 		return;
 	}
-	if (UTP != None)
-	{
-		UTP.NextMutator = Level.Game.BaseMutator;
-		Level.Game.BaseMutator = UTP;
-	}
+	UTP.NextMutator = Level.Game.BaseMutator;
+	Level.Game.BaseMutator = UTP;
 	class'playerpawn'.default.maxtimemargin = 1;
 	class'playerpawn'.staticsaveconfig();
 }

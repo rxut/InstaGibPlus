@@ -54,10 +54,8 @@ function bool CheckReplacement(Actor Other, out byte bSuperRelevant)
 
 function bool CheckReplaceWeapon(Actor A) {
     local Weapon W;
-    local WeaponSettings WS;
 
     W = Weapon(A);
-    WS = WImp.WeaponSettings;
 
     if (W == none)
         return false;
@@ -77,10 +75,8 @@ function bool CheckReplaceWeapon(Actor A) {
 
 function bool CheckReplacePickups(Actor A) {
     local Pickup P;
-    local WeaponSettings WS;
 
     P = Pickup(A);
-    WS = WImp.WeaponSettings;
 
     if (P == none) return false;
     else if (P.Class == class'Miniammo')        {  return DoReplacePickup(P, class'ST_ShockCoreSDOM'); }

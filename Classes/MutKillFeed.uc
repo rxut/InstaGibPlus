@@ -159,10 +159,8 @@ simulated function RenderKillFeedLine(
 
 	if (LineFadeTime > 0) {
 		Opacity = FClamp(E.Lifespan / LineFadeTime, 0, 1);
-	} else if (E.Lifespan > 0) {
-		Opacity = 1.0;
 	} else {
-		Opacity = 0.0;
+		Opacity = 1.0;
 	}
 
 	LineLength = 4*Scale;

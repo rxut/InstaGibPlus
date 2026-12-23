@@ -34,7 +34,6 @@ static function string GetString(
                 Class<Weapon>(OptionalObject).Default.ItemName,
                 Class<Weapon>(OptionalObject).Default.DeathMessage
             );
-            break;
         case 1: // Suicided
             if (RelatedPRI_1 == None)
                 return "";
@@ -42,37 +41,30 @@ static function string GetString(
                 return RelatedPRI_1.PlayerName$TGI.Default.FemaleSuicideMessage;
             else
                 return RelatedPRI_1.PlayerName$TGI.Default.MaleSuicideMessage;
-            break;
         case 2: // Fell
             if (RelatedPRI_1 == None)
                 return "";
             return RelatedPRI_1.PlayerName$TGI.Default.FallMessage;
-            break;
         case 3: // Eradicated (Used for runes, but not in UT)
             if (RelatedPRI_1 == None)
                 return "";
             return RelatedPRI_1.PlayerName$TGI.Default.ExplodeMessage;
-            break;
         case 4: // Drowned
             if (RelatedPRI_1 == None)
                 return "";
             return RelatedPRI_1.PlayerName$TGI.Default.DrownedMessage;
-            break;
         case 5: // Burned
             if (RelatedPRI_1 == None)
                 return "";
             return RelatedPRI_1.PlayerName$TGI.Default.BurnedMessage;
-            break;
         case 6: // Corroded
             if (RelatedPRI_1 == None)
                 return "";
             return RelatedPRI_1.PlayerName$TGI.Default.CorrodedMessage;
-            break;
         case 7: // Mortared
             if (RelatedPRI_1 == None)
                 return "";
             return RelatedPRI_1.PlayerName$TGI.Default.MortarMessage;
-            break;
         case 8: // Telefrag
             if (RelatedPRI_1 == None)
                 return "";
@@ -84,7 +76,6 @@ static function string GetString(
                 class'Translocator'.Default.ItemName,
                 class'Translocator'.Default.DeathMessage
             );
-            break;
     }
 }
 

@@ -132,7 +132,6 @@ state Coaching extends CheatFlying
 
 		if ( num >= 0 )
 		{
-			P = Pawn(ViewTarget);
 			for ( P=Level.PawnList; P!=None; P=P.NextPawn )
 				if ( (P.PlayerReplicationInfo != None) && (P.PlayerReplicationInfo.Team == PlayerReplicationInfo.Team)
 					&& !P.PlayerReplicationInfo.bIsSpectator
