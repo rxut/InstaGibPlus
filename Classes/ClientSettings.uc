@@ -604,6 +604,7 @@ simulated function string DumpSettings() {
 		GetSetting("SSRRingType")$
 		GetSetting("HitEffectSource")$
 		GetSetting("DesiredNetUpdateRate")$
+		GetSetting("DesiredNetspeed")$
 		GetSetting("bNoOwnFootsteps")$
 		GetSetting("bLogClientMessages")$
 		GetSetting("bDemoShowClientMessages")$
