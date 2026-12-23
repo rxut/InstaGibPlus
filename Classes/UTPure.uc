@@ -1604,6 +1604,55 @@ function IGPlus_SetWeaponSetting(PlayerPawn Sender, string Key, string Value, op
 		Sender.ClientMessage(NormalKey$"="$WImp.WeaponSettings.GetPropertyText(NormalKey));
 }
 
+// One of the commands "IGPlus<Server|Weapon>Get <Setting>" and
+// "IGPlus<Server|Weapon>Set[Silent] <Setting> <Value>". False if it is not this Command.
+function bool IGPlus_MutateSetting(string MutateString, PlayerPawn Sender, string Command)
+{
+	local string Usage, Key, Value;
+	local bool bGet, bSilent, bWeapon, bOnlyCommand;
+	local int i;
+
+	bOnlyCommand = MutateString ~= Command;
+	if (bOnlyCommand == false && (Left(MutateString, Len(Command) + 1) ~= (Command$" ")) == false)
+		return false;
+
+	bGet = Right(Command, 3) == "Get";
+	bSilent = Right(Command, 6) == "Silent";
+	bWeapon = Left(Command, 12) == "IGPlusWeapon";
+	Usage = "Usage: mutate"@Command@"<Setting>";
+	if (bGet == false)
+		Usage = Usage@"<Value>";
+
+	if (bOnlyCommand) {
+		Sender.ClientMessage(Usage);
+		return true;
+	}
+	if (Sender.bAdmin == false) {
+		Sender.ClientMessage(BADminText);
+		return true;
+	}
+
+	Key = class'StringUtils'.static.Trim(Mid(MutateString, Len(Command) + 1));
+	if (bGet == false) {
+		i = InStr(Key, " ");
+		if (i >= 0) {
+			Value = class'StringUtils'.static.Trim(Mid(Key, i + 1));
+			Key = class'StringUtils'.static.Trim(Left(Key, i));
+		}
+	}
+
+	if (Key == "" || (bGet == false && Value == ""))
+		Sender.ClientMessage(Usage);
+	else if (bGet && bWeapon)
+		IGPlus_PrintWeaponSetting(Sender, Key);
+	else if (bGet)
+		IGPlus_PrintServerSetting(Sender, Key);
+	else if (bWeapon)
+		IGPlus_SetWeaponSetting(Sender, Key, Value, bSilent == false);
+	else
+		IGPlus_SetServerSetting(Sender, Key, Value, bSilent == false);
+	return true;
+}
 
 // ==================================================================================
 // Mutate - Accepts commands from the users
@@ -1616,7 +1665,6 @@ function Mutate(string MutateString, PlayerPawn Sender)
 	local int zzi;
 	local bool zzb;
 	local string zzS;
-	local string zzS2;
 	local PlayerReplicationInfo zzPRI;
 
 	if (MutateString ~= "CheatInfo")
@@ -1691,159 +1739,14 @@ function Mutate(string MutateString, PlayerPawn Sender)
 		else if (Sender.IsA('bbCHSpectator'))
 			bbCHSpectator(Sender).IGPlusMenu();
 	}
-	else if (MutateString ~= "IGPlusServerGet")
+	else if (IGPlus_MutateSetting(MutateString, Sender, "IGPlusServerGet")
+		|| IGPlus_MutateSetting(MutateString, Sender, "IGPlusServerSet")
+		|| IGPlus_MutateSetting(MutateString, Sender, "IGPlusServerSetSilent")
+		|| IGPlus_MutateSetting(MutateString, Sender, "IGPlusWeaponGet")
+		|| IGPlus_MutateSetting(MutateString, Sender, "IGPlusWeaponSet")
+		|| IGPlus_MutateSetting(MutateString, Sender, "IGPlusWeaponSetSilent"))
 	{
-		Sender.ClientMessage("Usage: mutate IGPlusServerGet <Setting>");
-	}
-	else if (Left(MutateString, 16) ~= "IGPlusServerGet ")
-	{
-		if (Sender.bAdmin == false)
-		{
-			Sender.ClientMessage(BADminText);
-		}
-		else
-		{
-			zzS = class'StringUtils'.static.Trim(Mid(MutateString, 16));
-			if (zzS == "")
-				Sender.ClientMessage("Usage: mutate IGPlusServerGet <Setting>");
-			else
-				IGPlus_PrintServerSetting(Sender, zzS);
-		}
-	}
-	else if (Left(MutateString, 22) ~= "IGPlusServerSetSilent ")
-	{
-		if (Sender.bAdmin == false)
-		{
-			Sender.ClientMessage(BADminText);
-		}
-		else
-		{
-			zzS = class'StringUtils'.static.Trim(Mid(MutateString, 22));
-			zzi = InStr(zzS, " ");
-			if (zzi < 0)
-			{
-				Sender.ClientMessage("Usage: mutate IGPlusServerSetSilent <Setting> <Value>");
-			}
-			else
-			{
-				zzS2 = class'StringUtils'.static.Trim(Left(zzS, zzi));
-				zzS = class'StringUtils'.static.Trim(Mid(zzS, zzi + 1));
-				if (zzS2 == "" || zzS == "")
-					Sender.ClientMessage("Usage: mutate IGPlusServerSetSilent <Setting> <Value>");
-				else
-					IGPlus_SetServerSetting(Sender, zzS2, zzS, false);
-			}
-		}
-	}
-	else if (Left(MutateString, 16) ~= "IGPlusServerSet ")
-	{
-		if (Sender.bAdmin == false)
-		{
-			Sender.ClientMessage(BADminText);
-		}
-		else
-		{
-			zzS = class'StringUtils'.static.Trim(Mid(MutateString, 16));
-			zzi = InStr(zzS, " ");
-			if (zzi < 0)
-			{
-				Sender.ClientMessage("Usage: mutate IGPlusServerSet <Setting> <Value>");
-			}
-			else
-			{
-				zzS2 = class'StringUtils'.static.Trim(Left(zzS, zzi));
-				zzS = class'StringUtils'.static.Trim(Mid(zzS, zzi + 1));
-				if (zzS2 == "" || zzS == "")
-					Sender.ClientMessage("Usage: mutate IGPlusServerSet <Setting> <Value>");
-				else
-					IGPlus_SetServerSetting(Sender, zzS2, zzS, true);
-			}
-		}
-	}
-	else if (MutateString ~= "IGPlusServerSetSilent")
-	{
-		Sender.ClientMessage("Usage: mutate IGPlusServerSetSilent <Setting> <Value>");
-	}
-	else if (MutateString ~= "IGPlusServerSet")
-	{
-		Sender.ClientMessage("Usage: mutate IGPlusServerSet <Setting> <Value>");
-	}
-	else if (MutateString ~= "IGPlusWeaponGet")
-	{
-		Sender.ClientMessage("Usage: mutate IGPlusWeaponGet <Setting>");
-	}
-	else if (Left(MutateString, 16) ~= "IGPlusWeaponGet ")
-	{
-		if (Sender.bAdmin == false)
-		{
-			Sender.ClientMessage(BADminText);
-		}
-		else
-		{
-			zzS = class'StringUtils'.static.Trim(Mid(MutateString, 16));
-			if (zzS == "")
-				Sender.ClientMessage("Usage: mutate IGPlusWeaponGet <Setting>");
-			else
-				IGPlus_PrintWeaponSetting(Sender, zzS);
-		}
-	}
-	else if (Left(MutateString, 22) ~= "IGPlusWeaponSetSilent ")
-	{
-		if (Sender.bAdmin == false)
-		{
-			Sender.ClientMessage(BADminText);
-		}
-		else
-		{
-			zzS = class'StringUtils'.static.Trim(Mid(MutateString, 22));
-			zzi = InStr(zzS, " ");
-			if (zzi < 0)
-			{
-				Sender.ClientMessage("Usage: mutate IGPlusWeaponSetSilent <Setting> <Value>");
-			}
-			else
-			{
-				zzS2 = class'StringUtils'.static.Trim(Left(zzS, zzi));
-				zzS = class'StringUtils'.static.Trim(Mid(zzS, zzi + 1));
-				if (zzS2 == "" || zzS == "")
-					Sender.ClientMessage("Usage: mutate IGPlusWeaponSetSilent <Setting> <Value>");
-				else
-					IGPlus_SetWeaponSetting(Sender, zzS2, zzS, false);
-			}
-		}
-	}
-	else if (Left(MutateString, 16) ~= "IGPlusWeaponSet ")
-	{
-		if (Sender.bAdmin == false)
-		{
-			Sender.ClientMessage(BADminText);
-		}
-		else
-		{
-			zzS = class'StringUtils'.static.Trim(Mid(MutateString, 16));
-			zzi = InStr(zzS, " ");
-			if (zzi < 0)
-			{
-				Sender.ClientMessage("Usage: mutate IGPlusWeaponSet <Setting> <Value>");
-			}
-			else
-			{
-				zzS2 = class'StringUtils'.static.Trim(Left(zzS, zzi));
-				zzS = class'StringUtils'.static.Trim(Mid(zzS, zzi + 1));
-				if (zzS2 == "" || zzS == "")
-					Sender.ClientMessage("Usage: mutate IGPlusWeaponSet <Setting> <Value>");
-				else
-					IGPlus_SetWeaponSetting(Sender, zzS2, zzS, true);
-			}
-		}
-	}
-	else if (MutateString ~= "IGPlusWeaponSetSilent")
-	{
-		Sender.ClientMessage("Usage: mutate IGPlusWeaponSetSilent <Setting> <Value>");
-	}
-	else if (MutateString ~= "IGPlusWeaponSet")
-	{
-		Sender.ClientMessage("Usage: mutate IGPlusWeaponSet <Setting> <Value>");
+		// done, with the answer sent
 	}
 	else if (MutateString ~= "EnablePure")
 	{
