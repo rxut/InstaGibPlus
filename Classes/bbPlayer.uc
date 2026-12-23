@@ -14170,7 +14170,7 @@ function Died(pawn Killer, name damageType, vector HitLocation)
 	if( Event != '' )
 		foreach AllActors( class 'Actor', A, Event )
 			A.Trigger( Self, Killer );
-	if (Weapon.IsA('TournamentWeapon'))
+	if (TournamentWeapon(Weapon) != none)
 		TournamentWeapon(Weapon).bCanClientFire = false;
 	IGPlus_DetClearSwitchTrustState(IGPlus_DetTradesEnabled());
 	IGPlus_bDetTradeClosed = IGPlus_DetTradesEnabled() == false;
@@ -19658,6 +19658,8 @@ function xxServerCheater(string zzCode)
 			zzS = "Mutator Kick!";
 		else if (zzCode == "TD")
 			zzS = "Bad TimeDilation!";
+		else if (zzCode == "SK")
+			zzS = "Taunt and voice spam!";
 		else
 			zzS = "UNKNOWN!";
 		zzCode = zzCode@"-"@zzS;
@@ -20136,7 +20138,7 @@ function xxServerAckScreenshot(string zzResult, string zzMagic)
 		if (zzPP != None && zzPP.bAdmin)
 			zzPP.ClientMessage(PlayerReplicationInfo.PlayerName@"successfully took screenshot!");
 	}
-	zzUTPure.xxLog("Screenshot from"@zzPP.PlayerReplicationInfo.PlayerName@"->"@zzResult@"Text"@zzMagicCode@"Valid"@(zzMagic == zzMagicCode));
+	zzUTPure.xxLog("Screenshot from"@PlayerReplicationInfo.PlayerName@"->"@zzResult@"Text"@zzMagicCode@"Valid"@(zzMagic == zzMagicCode));
 }
 
 function xxClientResetPlayer() {

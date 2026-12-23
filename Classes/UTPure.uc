@@ -1243,7 +1243,7 @@ function ModifyPlayer(Pawn Other)
 		zzP = bbPlayer(Other);
 		if (zzP == None && Spectator(Other) == None)
 		{
-			xxLog("Destroying bad player - Pure might be incompatible with some mod! ("$class'StringUtils'.static.PackageOfObject(zzP)$")");
+			xxLog("Destroying bad player - Pure might be incompatible with some mod! ("$class'StringUtils'.static.PackageOfObject(Other)$")");
 			Other.Destroy();
 			return;
 		}
