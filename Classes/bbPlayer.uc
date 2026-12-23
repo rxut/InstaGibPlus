@@ -13383,283 +13383,64 @@ exec function SetTeamHitSound(byte hs) {
 	}
 }
 
-exec function EnableClientSideAnimations() {
-    local string ForcedValue;
-    local string UpdatedSettings, ForcedSettingsInfo;
-    local bool bMadeChanges;
+// Turns one weapon on or off. Adds its name to Forced if the server forces it,
+// to Changed if the value changed, and to neither if it was set already.
+function IGPlus_SetClientSideAnimation(string Key, string WeaponName, bool bOn, out string Changed, out string Forced) {
+	local string ForcedValue;
 
-    // --- Bio ---
-    ForcedValue = GetForcedSettingValue("bBioUseClientSideAnimations");
-    if (ForcedValue == "") { // Not forced
-        if (!Settings.bBioUseClientSideAnimations) { // Check if already enabled
-            Settings.bBioUseClientSideAnimations = true;
-            ClientWeaponSettingsData.bBioUseClientSideAnimations = true;
-            UpdatedSettings = UpdatedSettings $ " Bio,";
-            bMadeChanges = true;
-        }
-    } else { // Forced
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Bio (Forced:" $ ForcedValue $ "),";
-    }
-
-    // --- Shock Beam---
-    ForcedValue = GetForcedSettingValue("bShockBeamUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (!Settings.bShockBeamUseClientSideAnimations) {
-            Settings.bShockBeamUseClientSideAnimations = true;
-            ClientWeaponSettingsData.bShockBeamUseClientSideAnimations = true;
-            UpdatedSettings = UpdatedSettings $ " Shock Beam,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Shock Beam (Forced:" $ ForcedValue $ "),";
-    }
-
-	// --- Shock Projectile ---
-    ForcedValue = GetForcedSettingValue("bShockProjectileUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (!Settings.bShockProjectileUseClientSideAnimations) {
-            Settings.bShockProjectileUseClientSideAnimations = true;
-            ClientWeaponSettingsData.bShockProjectileUseClientSideAnimations = true;
-            UpdatedSettings = UpdatedSettings $ " Shock Projectile,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Shock Projectile (Forced:" $ ForcedValue $ "),";
-    }
-
-    // --- Pulse ---
-    ForcedValue = GetForcedSettingValue("bPulseUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (!Settings.bPulseUseClientSideAnimations) {
-            Settings.bPulseUseClientSideAnimations = true;
-            ClientWeaponSettingsData.bPulseUseClientSideAnimations = true;
-            UpdatedSettings = UpdatedSettings $ " Pulse,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Pulse (Forced:" $ ForcedValue $ "),";
-    }
-
-    // --- Ripper ---
-    ForcedValue = GetForcedSettingValue("bRipperUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (!Settings.bRipperUseClientSideAnimations) {
-            Settings.bRipperUseClientSideAnimations = true;
-            ClientWeaponSettingsData.bRipperUseClientSideAnimations = true;
-            UpdatedSettings = UpdatedSettings $ " Ripper,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Ripper (Forced:" $ ForcedValue $ "),";
-    }
-
-	// --- Flak ---
-    ForcedValue = GetForcedSettingValue("bFlakUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (!Settings.bFlakUseClientSideAnimations) {
-            Settings.bFlakUseClientSideAnimations = true;
-            ClientWeaponSettingsData.bFlakUseClientSideAnimations = true;
-            UpdatedSettings = UpdatedSettings $ " Flak,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Flak (Forced:" $ ForcedValue $ "),";
-    }
-
-	// --- Rocket ---
-    ForcedValue = GetForcedSettingValue("bRocketUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (!Settings.bRocketUseClientSideAnimations) {
-            Settings.bRocketUseClientSideAnimations = true;
-            ClientWeaponSettingsData.bRocketUseClientSideAnimations = true;
-            UpdatedSettings = UpdatedSettings $ " Rocket,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Rocket (Forced:" $ ForcedValue $ "),";
-    }
-
-    // --- Sniper ---
-    ForcedValue = GetForcedSettingValue("bSniperUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (!Settings.bSniperUseClientSideAnimations) {
-            Settings.bSniperUseClientSideAnimations = true;
-            ClientWeaponSettingsData.bSniperUseClientSideAnimations = true;
-            UpdatedSettings = UpdatedSettings $ " Sniper,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Sniper (Forced:" $ ForcedValue $ "),";
-    }
-
-	// --- Translocator ---
-    ForcedValue = GetForcedSettingValue("bTranslocatorUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (!Settings.bTranslocatorUseClientSideAnimations) {
-            Settings.bTranslocatorUseClientSideAnimations = true;
-            ClientWeaponSettingsData.bTranslocatorUseClientSideAnimations = true;
-            UpdatedSettings = UpdatedSettings $ " Translocator,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Translocator (Forced:" $ ForcedValue $ "),";
-    }
-
-    // --- Report Results ---
-    if (bMadeChanges) {
-        IGPlus_SaveSettings();
-        if (Right(UpdatedSettings, 1) == ",")
-            UpdatedSettings = Left(UpdatedSettings, Len(UpdatedSettings)-1);
-        ClientMessage("Enabled client-side animations for:" @ UpdatedSettings, 'IGPlus');
-    } else if (ForcedSettingsInfo == "") {
-         ClientMessage("All client-side animations were already enabled.", 'IGPlus');
-    }
-
-    if (ForcedSettingsInfo != "") {
-        if (Right(ForcedSettingsInfo, 1) == ",")
-            ForcedSettingsInfo = Left(ForcedSettingsInfo, Len(ForcedSettingsInfo)-1);
-        ClientMessage("Could not enable (server forced):" @ ForcedSettingsInfo, 'IGPlus');
-    }
+	ForcedValue = GetForcedSettingValue(Key);
+	if (ForcedValue != "") {
+		Forced = Forced$" "$WeaponName$" (Forced:"$ForcedValue$"),";
+	} else if (bool(Settings.GetPropertyText(Key)) != bOn) {
+		// The plain words: some game languages translate True and False.
+		if (bOn)
+			Settings.SetPropertyText(Key, "True");
+		else
+			Settings.SetPropertyText(Key, "False");
+		UpdateReplicatedWeaponSetting(Key, bOn);
+		Changed = Changed$" "$WeaponName$",";
+	}
 }
 
-exec function DisableClientSideAnimations() {
-    local string ForcedValue;
-    local string UpdatedSettings, ForcedSettingsInfo;
-    local bool bMadeChanges;
+function IGPlus_SetAllClientSideAnimations(bool bOn) {
+	local string Changed, Forced;
 
-    // --- Bio ---
-    ForcedValue = GetForcedSettingValue("bBioUseClientSideAnimations");
-    if (ForcedValue == "") { // Not forced
-        if (Settings.bBioUseClientSideAnimations) { // Check if already disabled
-            Settings.bBioUseClientSideAnimations = false;
-            ClientWeaponSettingsData.bBioUseClientSideAnimations = false;
-            UpdatedSettings = UpdatedSettings $ " Bio,";
-            bMadeChanges = true;
-        }
-    } else { // Forced
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Bio (Forced:" $ ForcedValue $ "),";
-    }
+	IGPlus_SetClientSideAnimation("bBioUseClientSideAnimations", "Bio", bOn, Changed, Forced);
+	IGPlus_SetClientSideAnimation("bShockBeamUseClientSideAnimations", "Shock Beam", bOn, Changed, Forced);
+	IGPlus_SetClientSideAnimation("bShockProjectileUseClientSideAnimations", "Shock Projectile", bOn, Changed, Forced);
+	IGPlus_SetClientSideAnimation("bPulseUseClientSideAnimations", "Pulse", bOn, Changed, Forced);
+	IGPlus_SetClientSideAnimation("bRipperUseClientSideAnimations", "Ripper", bOn, Changed, Forced);
+	IGPlus_SetClientSideAnimation("bFlakUseClientSideAnimations", "Flak", bOn, Changed, Forced);
+	IGPlus_SetClientSideAnimation("bRocketUseClientSideAnimations", "Rocket", bOn, Changed, Forced);
+	IGPlus_SetClientSideAnimation("bSniperUseClientSideAnimations", "Sniper", bOn, Changed, Forced);
+	IGPlus_SetClientSideAnimation("bTranslocatorUseClientSideAnimations", "Translocator", bOn, Changed, Forced);
 
-    // --- Shock Beam ---
-    ForcedValue = GetForcedSettingValue("bShockBeamUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (Settings.bShockBeamUseClientSideAnimations) {
-            Settings.bShockBeamUseClientSideAnimations = false;
-            ClientWeaponSettingsData.bShockBeamUseClientSideAnimations = false;
-            UpdatedSettings = UpdatedSettings $ " Shock Beam,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Shock Beam (Forced:" $ ForcedValue $ "),";
-    }
+	// without the comma at the end
+	Changed = Left(Changed, Len(Changed) - 1);
+	Forced = Left(Forced, Len(Forced) - 1);
+	if (Changed != "")
+		IGPlus_SaveSettings();
 
-	// --- Shock Projectile ---
-    ForcedValue = GetForcedSettingValue("bShockProjectileUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (Settings.bShockProjectileUseClientSideAnimations) {
-            Settings.bShockProjectileUseClientSideAnimations = false;
-            ClientWeaponSettingsData.bShockProjectileUseClientSideAnimations = false;
-            UpdatedSettings = UpdatedSettings $ " Shock Projectile,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Shock Projectile (Forced:" $ ForcedValue $ "),";
-    }
-
-    // --- Pulse ---
-    ForcedValue = GetForcedSettingValue("bPulseUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (Settings.bPulseUseClientSideAnimations) {
-            Settings.bPulseUseClientSideAnimations = false;
-            ClientWeaponSettingsData.bPulseUseClientSideAnimations = false;
-            UpdatedSettings = UpdatedSettings $ " Pulse,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Pulse (Forced:" $ ForcedValue $ "),";
-    }
-
-    // --- Ripper ---
-    ForcedValue = GetForcedSettingValue("bRipperUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (Settings.bRipperUseClientSideAnimations) {
-            Settings.bRipperUseClientSideAnimations = false;
-            ClientWeaponSettingsData.bRipperUseClientSideAnimations = false;
-            UpdatedSettings = UpdatedSettings $ " Ripper,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Ripper (Forced:" $ ForcedValue $ "),";
-    }
-
-	// --- Flak ---
-    ForcedValue = GetForcedSettingValue("bFlakUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (Settings.bFlakUseClientSideAnimations) {
-            Settings.bFlakUseClientSideAnimations = false;
-            ClientWeaponSettingsData.bFlakUseClientSideAnimations = false;
-            UpdatedSettings = UpdatedSettings $ " Flak,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Flak (Forced:" $ ForcedValue $ "),";
-    }
-
-	// --- Rocket ---
-    ForcedValue = GetForcedSettingValue("bRocketUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (Settings.bRocketUseClientSideAnimations) {
-            Settings.bRocketUseClientSideAnimations = false;
-            ClientWeaponSettingsData.bRocketUseClientSideAnimations = false;
-            UpdatedSettings = UpdatedSettings $ " Rocket,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Rocket (Forced:" $ ForcedValue $ "),";
-    }
-
-    // --- Sniper ---
-    ForcedValue = GetForcedSettingValue("bSniperUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (Settings.bSniperUseClientSideAnimations) {
-            Settings.bSniperUseClientSideAnimations = false;
-            ClientWeaponSettingsData.bSniperUseClientSideAnimations = false;
-            UpdatedSettings = UpdatedSettings $ " Sniper,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Sniper (Forced:" $ ForcedValue $ "),";
-    }
-
-	// --- Translocator ---
-    ForcedValue = GetForcedSettingValue("bTranslocatorUseClientSideAnimations");
-    if (ForcedValue == "") {
-        if (Settings.bTranslocatorUseClientSideAnimations) {
-            Settings.bTranslocatorUseClientSideAnimations = false;
-            ClientWeaponSettingsData.bTranslocatorUseClientSideAnimations = false;
-            UpdatedSettings = UpdatedSettings $ " Translocator,";
-            bMadeChanges = true;
-        }
-    } else {
-        ForcedSettingsInfo = ForcedSettingsInfo $ " Translocator (Forced:" $ ForcedValue $ "),";
-    }
-
-    // --- Report Results ---
-    if (bMadeChanges) {
-        IGPlus_SaveSettings();
-        if (Right(UpdatedSettings, 1) == ",")
-            UpdatedSettings = Left(UpdatedSettings, Len(UpdatedSettings)-1);
-        ClientMessage("Disabled client-side animations for:" @ UpdatedSettings, 'IGPlus');
-    } else if (ForcedSettingsInfo == "") {
-         ClientMessage("All client-side animations were already disabled.", 'IGPlus');
-    }
-
-    if (ForcedSettingsInfo != "") {
-        if (Right(ForcedSettingsInfo, 1) == ",")
-            ForcedSettingsInfo = Left(ForcedSettingsInfo, Len(ForcedSettingsInfo)-1);
-        ClientMessage("Could not disable (server forced):" @ ForcedSettingsInfo, 'IGPlus');
-    }
+	if (bOn) {
+		if (Changed != "")
+			ClientMessage("Enabled client-side animations for:"@Changed, 'IGPlus');
+		else if (Forced == "")
+			ClientMessage("All client-side animations were already enabled.", 'IGPlus');
+		if (Forced != "")
+			ClientMessage("Could not enable (server forced):"@Forced, 'IGPlus');
+	} else {
+		if (Changed != "")
+			ClientMessage("Disabled client-side animations for:"@Changed, 'IGPlus');
+		else if (Forced == "")
+			ClientMessage("All client-side animations were already disabled.", 'IGPlus');
+		if (Forced != "")
+			ClientMessage("Could not disable (server forced):"@Forced, 'IGPlus');
+	}
 }
+
+exec function EnableClientSideAnimations() { IGPlus_SetAllClientSideAnimations(true); }
+exec function DisableClientSideAnimations() { IGPlus_SetAllClientSideAnimations(false); }
+
 // Helper function to update the replicated weapon settings struct
 simulated function UpdateReplicatedWeaponSetting(string Key, bool bValue) {
     if (Key ~= "bBioUseClientSideAnimations") {
@@ -13721,256 +13502,37 @@ simulated function string GetForcedSettingValue(string Key) {
     return "";
 }
 
-exec function BioClientSideAnimations(bool b) {
-	local string ForcedValue;
+function IGPlus_ClientSideAnimationsCommand(string Key, string WeaponName, bool bOn) {
+	local string ForcedValue, Changed, Forced, OnOff;
 
-    ForcedValue = GetForcedSettingValue("bBioUseClientSideAnimations");
+	ForcedValue = GetForcedSettingValue(Key);
 	if (ForcedValue != "") {
-        ClientMessage("Cannot change Bio animations: Setting is forced by the server to '" $ ForcedValue $ "'.", 'IGPlus');
-        return;
-    }
-
-	if (Settings.bBioUseClientSideAnimations == b) {
-		if (b)
-			ClientMessage("Bio client-side animations are already enabled.", 'IGPlus');
-		else
-			ClientMessage("Bio client-side animations are already disabled.", 'IGPlus');
+		ClientMessage("Cannot change "$WeaponName$" animations: Setting is forced by the server to '"$ForcedValue$"'.", 'IGPlus');
 		return;
 	}
 
-	Settings.bBioUseClientSideAnimations = b;
-	ClientWeaponSettingsData.bBioUseClientSideAnimations = b;
-	
-	IGPlus_SaveSettings();
+	OnOff = "disabled";
+	if (bOn)
+		OnOff = "enabled";
 
-	if (b)
-		ClientMessage("Bio client-side animations enabled!", 'IGPlus');
-	else
-		ClientMessage("Bio client-side animations disabled!", 'IGPlus');
-}
-
-exec function ShockBeamClientSideAnimations(bool b) {
-    local string ForcedValue;
-
-    ForcedValue = GetForcedSettingValue("bShockBeamUseClientSideAnimations");
-	if (ForcedValue != "") {
-        ClientMessage("Cannot change Shock Beam animations: Setting is forced by the server to '" $ ForcedValue $ "'.", 'IGPlus');
-        return;
-    }
-
-	if (Settings.bShockBeamUseClientSideAnimations == b) {
-		if (b)
-			ClientMessage("Shock Beam client-side animations are already enabled.", 'IGPlus');
-		else
-			ClientMessage("Shock Beam client-side animations are already disabled.", 'IGPlus');
+	IGPlus_SetClientSideAnimation(Key, WeaponName, bOn, Changed, Forced);
+	if (Changed == "") {
+		ClientMessage(WeaponName$" client-side animations are already "$OnOff$".", 'IGPlus');
 		return;
 	}
-
-	Settings.bShockBeamUseClientSideAnimations = b;
-	ClientWeaponSettingsData.bShockBeamUseClientSideAnimations = b;
-
 	IGPlus_SaveSettings();
-
-	if (b)
-		ClientMessage("Shock Beam client-side animations enabled!", 'IGPlus');
-	else
-		ClientMessage("Shock Beam client-side animations disabled!", 'IGPlus');
+	ClientMessage(WeaponName$" client-side animations "$OnOff$"!", 'IGPlus');
 }
 
-exec function ShockProjectileClientSideAnimations(bool b) {
-    local string ForcedValue;
-
-    ForcedValue = GetForcedSettingValue("bShockProjectileUseClientSideAnimations");
-	if (ForcedValue != "") {
-        ClientMessage("Cannot change Shock Projectile animations: Setting is forced by the server to '" $ ForcedValue $ "'.", 'IGPlus');
-        return;
-    }
-
-	if (Settings.bShockProjectileUseClientSideAnimations == b) {
-		if (b)
-			ClientMessage("Shock Projectile client-side animations are already enabled.", 'IGPlus');
-		else
-			ClientMessage("Shock Projectile client-side animations are already disabled.", 'IGPlus');
-		return;
-	}
-
-	Settings.bShockProjectileUseClientSideAnimations = b;
-	ClientWeaponSettingsData.bShockProjectileUseClientSideAnimations = b;
-
-	IGPlus_SaveSettings();
-
-	if (b)
-		ClientMessage("Shock Projectile client-side animations enabled!", 'IGPlus');
-	else
-		ClientMessage("Shock Projectile client-side animations disabled!", 'IGPlus');
-}
-
-exec function PulseClientSideAnimations(bool b) {
-    local string ForcedValue;
-
-    ForcedValue = GetForcedSettingValue("bPulseUseClientSideAnimations");
-	if (ForcedValue != "") {
-        ClientMessage("Cannot change Pulse animations: Setting is forced by the server to '" $ ForcedValue $ "'.", 'IGPlus');
-        return;
-    }
-
-    if (Settings.bPulseUseClientSideAnimations == b) {
-        if (b)
-            ClientMessage("Pulse client-side animations are already enabled.", 'IGPlus');
-        else
-            ClientMessage("Pulse client-side animations are already disabled.", 'IGPlus');
-        return;
-    }
-
-	Settings.bPulseUseClientSideAnimations = b;
-	ClientWeaponSettingsData.bPulseUseClientSideAnimations = b;
-	IGPlus_SaveSettings();
-
-	if (b)
-		ClientMessage("Pulse client-side animations enabled!", 'IGPlus');
-	else
-		ClientMessage("Pulse client-side animations disabled!", 'IGPlus');
-}
-
-exec function RipperClientSideAnimations(bool b) {
-    local string ForcedValue;
-
-    ForcedValue = GetForcedSettingValue("bRipperUseClientSideAnimations");
-	if (ForcedValue != "") {
-        ClientMessage("Cannot change Ripper animations: Setting is forced by the server to '" $ ForcedValue $ "'.", 'IGPlus');
-        return;
-    }
-
-	if (Settings.bRipperUseClientSideAnimations == b) {
-		if (b)
-			ClientMessage("Ripper client-side animations are already enabled.", 'IGPlus');
-		else
-			ClientMessage("Ripper client-side animations are already disabled.", 'IGPlus');
-		return;
-	}
-
-	Settings.bRipperUseClientSideAnimations = b;
-	ClientWeaponSettingsData.bRipperUseClientSideAnimations = b;
-	IGPlus_SaveSettings();
-
-	if (b)
-		ClientMessage("Ripper client-side animations enabled!", 'IGPlus');
-	else
-		ClientMessage("Ripper client-side animations disabled!", 'IGPlus');
-}
-
-exec function FlakClientSideAnimations(bool b) {
-    local string ForcedValue;
-
-    ForcedValue = GetForcedSettingValue("bFlakUseClientSideAnimations");
-	if (ForcedValue != "") {
-        ClientMessage("Cannot change Flak animations: Setting is forced by the server to '" $ ForcedValue $ "'.", 'IGPlus');
-        return;
-    }
-
-	if (Settings.bFlakUseClientSideAnimations == b) {
-		if (b)
-			ClientMessage("Flak client-side animations are already enabled.", 'IGPlus');
-		else
-			ClientMessage("Flak client-side animations are already disabled.", 'IGPlus');
-		return;
-	}
-
-	Settings.bFlakUseClientSideAnimations = b;
-	ClientWeaponSettingsData.bFlakUseClientSideAnimations = b;
-
-	IGPlus_SaveSettings();
-
-	if (b)
-		ClientMessage("Flak client-side animations enabled!", 'IGPlus');
-	else
-		ClientMessage("Flak client-side animations disabled!", 'IGPlus');
-}
-
-exec function RocketClientSideAnimations(bool b) {
-    local string ForcedValue;
-
-    ForcedValue = GetForcedSettingValue("bRocketUseClientSideAnimations");
-	if (ForcedValue != "") {
-        ClientMessage("Cannot change Rocket animations: Setting is forced by the server to '" $ ForcedValue $ "'.", 'IGPlus');
-        return;
-    }
-
-	if (Settings.bRocketUseClientSideAnimations == b) {
-		if (b)
-			ClientMessage("Rocket client-side animations are already enabled.", 'IGPlus');
-		else
-			ClientMessage("Rocket client-side animations are already disabled.", 'IGPlus');
-		return;
-	}
-
-	Settings.bRocketUseClientSideAnimations = b;
-	ClientWeaponSettingsData.bRocketUseClientSideAnimations = b;
-
-	IGPlus_SaveSettings();
-
-	if (b)
-		ClientMessage("Rocket client-side animations enabled!", 'IGPlus');
-	else
-		ClientMessage("Rocket client-side animations disabled!", 'IGPlus');
-}
-
-
-exec function SniperClientSideAnimations(bool b) {
-    local string ForcedValue;
-
-    ForcedValue = GetForcedSettingValue("bSniperUseClientSideAnimations");
-	if (ForcedValue != "") {
-        ClientMessage("Cannot change Sniper animations: Setting is forced by the server to '" $ ForcedValue $ "'.", 'IGPlus');
-        return;
-    }
-
-	if (Settings.bSniperUseClientSideAnimations == b) {
-		if (b)
-			ClientMessage("Sniper client-side animations are already enabled.", 'IGPlus');
-		else
-			ClientMessage("Sniper client-side animations are already disabled.", 'IGPlus');
-		return;
-	}
-
-	Settings.bSniperUseClientSideAnimations = b;
-	ClientWeaponSettingsData.bSniperUseClientSideAnimations = b;
-
-	IGPlus_SaveSettings();
-
-	if (b)
-		ClientMessage("Sniper client-side animations enabled!", 'IGPlus');
-	else
-		ClientMessage("Sniper client-side animations disabled!", 'IGPlus');
-}
-
-exec function TranslocatorClientSideAnimations(bool b) {
-    local string ForcedValue;
-
-    ForcedValue = GetForcedSettingValue("bTranslocatorUseClientSideAnimations");
-	if (ForcedValue != "") {
-        ClientMessage("Cannot change Translocator animations: Setting is forced by the server to '" $ ForcedValue $ "'.", 'IGPlus');
-        return;
-    }
-
-	if (Settings.bTranslocatorUseClientSideAnimations == b) {
-		if (b)
-			ClientMessage("Translocator client-side animations are already enabled.", 'IGPlus');
-		else
-			ClientMessage("Translocator client-side animations are already disabled.", 'IGPlus');
-		return;
-	}
-
-	Settings.bTranslocatorUseClientSideAnimations = b;
-	ClientWeaponSettingsData.bTranslocatorUseClientSideAnimations = b;
-
-	IGPlus_SaveSettings();
-
-	if (b)
-		ClientMessage("Translocator client-side animations enabled!", 'IGPlus');
-	else
-		ClientMessage("Translocator client-side animations disabled!", 'IGPlus');
-}
+exec function BioClientSideAnimations(bool b) { IGPlus_ClientSideAnimationsCommand("bBioUseClientSideAnimations", "Bio", b); }
+exec function ShockBeamClientSideAnimations(bool b) { IGPlus_ClientSideAnimationsCommand("bShockBeamUseClientSideAnimations", "Shock Beam", b); }
+exec function ShockProjectileClientSideAnimations(bool b) { IGPlus_ClientSideAnimationsCommand("bShockProjectileUseClientSideAnimations", "Shock Projectile", b); }
+exec function PulseClientSideAnimations(bool b) { IGPlus_ClientSideAnimationsCommand("bPulseUseClientSideAnimations", "Pulse", b); }
+exec function RipperClientSideAnimations(bool b) { IGPlus_ClientSideAnimationsCommand("bRipperUseClientSideAnimations", "Ripper", b); }
+exec function FlakClientSideAnimations(bool b) { IGPlus_ClientSideAnimationsCommand("bFlakUseClientSideAnimations", "Flak", b); }
+exec function RocketClientSideAnimations(bool b) { IGPlus_ClientSideAnimationsCommand("bRocketUseClientSideAnimations", "Rocket", b); }
+exec function SniperClientSideAnimations(bool b) { IGPlus_ClientSideAnimationsCommand("bSniperUseClientSideAnimations", "Sniper", b); }
+exec function TranslocatorClientSideAnimations(bool b) { IGPlus_ClientSideAnimationsCommand("bTranslocatorUseClientSideAnimations", "Translocator", b); }
 
 exec function setShockBeam(int sb) {
 	if (IGPlus_RefuseForced("cShockBeam", "shock beam"))
