@@ -1100,7 +1100,7 @@ Prints a list of models/skins you can force enemies and teammates to.
 ## SetForcedSkins
 **Parameters: (int maleSkin, int femaleSkin)**
 
-Sets the forced models/skins for opponents who are using male or female models respectively. Valid values for `maleSkin` and `femaleSkin` range from `1` to `18`. The [ListSkins](#listskins) command prints how those numbers map to models and skins.
+Sets the forced models/skins for opponents who are using male or female models respectively. Valid values for `maleSkin` and `femaleSkin` range from `1` to `18`, and `-1` does not force them. The [ListSkins](#listskins) command prints how those numbers map to models and skins.
 
 ### Examples
 Forcing all opponents to Xan:
@@ -1113,7 +1113,7 @@ Forcing opponents to bright skins:
 ## SetForcedTeamSkins
 **Parameters: (int maleSkin, int femaleSkin)**
 
-Sets the forced models/skins for teammates who are using male or female models respectively. Valid values for `maleSkin` and `femaleSkin` range from `1` to `18`. The [ListSkins](#listskins) command prints how those numbers map to models and skins.
+Sets the forced models/skins for teammates who are using male or female models respectively. Valid values for `maleSkin` and `femaleSkin` range from `1` to `18`, and `-1` does not force them. The [ListSkins](#listskins) command prints how those numbers map to models and skins.
 ## SetShockBeam
 **Parameters: (int sb)**
 
@@ -1399,20 +1399,18 @@ Load only one of them. With none of them loaded, players get the default UT weap
 When connected to the server type **'mutate playerhelp'** in the console to view the available commands and options.
 
 # Admin Commands
-- ShowIPs (Shows the IP of players)
-- ShowID (Shows the ID of players)
-- KickID x (Will Kick player with ID x)
-- BanID x (Will Ban & Kick player with ID x)
-- EnablePure/DisablePure
-- ShowDemos (Will show who is recording demos)
+- mutate PureShowIPs (Shows the IP of players)
+- mutate ShowID (Shows the ID of players)
+- mutate KickID x (Will Kick player with ID x)
+- mutate BanID x (Will Ban & Kick player with ID x)
+- mutate EnablePure/DisablePure
+- mutate PureShowDemos (Will show who is recording demos)
 - mutate IGPlusServerGet \<Setting\>
 - mutate IGPlusServerSet \<Setting\> \<Value\>
 - mutate IGPlusServerSetSilent \<Setting\> \<Value\>
 - mutate PureShowTickrate
 - mutate PureShowNetspeeds
 - mutate PingCompSettings
-
-As spectator, you may need to add 'mutate pure' + command (mutate pureshowtickrate)
 
 # Server Settings
 Server settings can be found inside InstaGibPlus.ini.

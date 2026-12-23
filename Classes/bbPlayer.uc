@@ -20030,7 +20030,7 @@ exec function ForceModels(bool b)
 	IGPlus_SaveSettings();
 	ClientMessage("ForceModels :"@b);
 	if (!b) {
-		ClientMessage("You will be reconnected in 3 seconds...");
+		ClientMessage("You will be reconnected in 5 seconds...");
 		SetTimer(5, false);
 		bReason = 1;
 	}

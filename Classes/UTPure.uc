@@ -1686,29 +1686,27 @@ function Mutate(string MutateString, PlayerPawn Sender)
 		if (Settings.ImprovedHUD == 2)
 			Sender.ClientMessage("- TeamInfo x (0 = Off, 1 = On, Default = 1)");
 		Sender.ClientMessage("- MyIGSettings (Displays your current IG+ settings)");
-		Sender.ClientMessage("- ShowNetSpeeds (Shows the netspeeds other players currently have)");
-		Sender.ClientMessage("- ShowTickrate (Shows the tickrate server is running on)");
-		Sender.ClientMessage("- SetForcedTeamSkins maleSkin femaleSkin (Set forced skins for your team mates. Range: 1-18, Default: 0, 9)");
-		Sender.ClientMessage("- SetForcedSkins maleSkin femaleSkin (Set forced skins for your enemies. Range: 1-18, Default: 0, 9)");
-		Sender.ClientMessage("- Enable(Team)HitSound x (Enables or disables hitsounds, 0 is disabled, 1 is enabled. Default: 1)");
-		Sender.ClientMessage("- Set(Team)HitSound x (Sets your current hitsound. Range: 0-16, Default: 0)");
+		Sender.ClientMessage("- mutate PureShowNetspeeds (Shows the netspeeds other players currently have)");
+		Sender.ClientMessage("- mutate PureShowTickrate (Shows the tickrate server is running on)");
+		Sender.ClientMessage("- SetForcedTeamSkins maleSkin femaleSkin (Set forced skins for your team mates. Range: 1-18, -1 = Do Not Force, Default: 10 1)");
+		Sender.ClientMessage("- SetForcedSkins maleSkin femaleSkin (Set forced skins for your enemies. Range: 1-18, -1 = Do Not Force, Default: 10 1)");
+		Sender.ClientMessage("- Enable(Team)HitSound x (Enables or disables hitsounds, 0 is disabled, 1 is enabled. Default: 1, team 0)");
+		Sender.ClientMessage("- Set(Team)HitSound x (Sets your current hitsound. Range: 0-15, Default: 0, team 2)");
 		Sender.ClientMessage("- ListSkins (Lists the available skins that can be forced)");
 		Sender.ClientMessage("- SetShockBeam x (1 = Default, 2 = smithY's beam, 3 = No beam, 4 = instant beam) - Sets your Shock Rifle beam type.");
 		Sender.ClientMessage("- SetBeamScale x (Sets your Shock Rifle beam scale. Range: 0.1-1, Default 0.45)");
-		Sender.ClientMessage("- SetNetUpdateRate x (Changes how often you update the server on your position, Default: 100)");
+		Sender.ClientMessage("- SetNetUpdateRate x (Changes how often you update the server on your position, Default: 200)");
 		Sender.ClientMessage("- ShowFPS (Toggles FPS display in top-right corner)");
 		if (Sender.PlayerReplicationInfo.bAdmin)
 		{
 			Sender.ClientMessage("InstaGib Plus Admin Commands:");
-			Sender.ClientMessage("- ShowIPs (Shows the IP of players)");
-			Sender.ClientMessage("- ShowID (Shows the ID of players - can be used for:)");
-			Sender.ClientMessage("- KickID x (Will Kick player with ID x)");
-			Sender.ClientMessage("- BanID x (Will Ban & Kick player with ID x)");
-			Sender.ClientMessage("- EnablePure/DisablePure");
-			Sender.ClientMessage("- ShowDemos (Will show who is recording demos)");
+			Sender.ClientMessage("- mutate PureShowIPs (Shows the IP of players)");
+			Sender.ClientMessage("- mutate ShowID (Shows the ID of players - can be used for:)");
+			Sender.ClientMessage("- mutate KickID x (Will Kick player with ID x)");
+			Sender.ClientMessage("- mutate BanID x (Will Ban & Kick player with ID x)");
+			Sender.ClientMessage("- mutate EnablePure/DisablePure");
+			Sender.ClientMessage("- mutate PureShowDemos (Will show who is recording demos)");
 		}
-		if (CHSpectator(Sender) != None)
-			Sender.ClientMessage("As spectator, you may need to add 'mutate pure' + command (mutate pureshowtickrate)");
 		Sender.ClientMessage("Admin setting commands:");
 		Sender.ClientMessage("- mutate IGPlusServerGet <Setting>");
 		Sender.ClientMessage("- mutate IGPlusServerSet <Setting> <Value>");
@@ -1725,6 +1723,7 @@ function Mutate(string MutateString, PlayerPawn Sender)
 		Sender.ClientMessage("- PulseClientSideAnimations x (0 = Disabled, 1 = Enabled)");
 		Sender.ClientMessage("- RipperClientSideAnimations x (0 = Disabled, 1 = Enabled)");
 		Sender.ClientMessage("- FlakClientSideAnimations x (0 = Disabled, 1 = Enabled)");
+		Sender.ClientMessage("- RocketClientSideAnimations x (0 = Disabled, 1 = Enabled)");
 		Sender.ClientMessage("- SniperClientSideAnimations x (0 = Disabled, 1 = Enabled)");
 		Sender.ClientMessage("- TranslocatorClientSideAnimations x (0 = Disabled, 1 = Enabled)");
 	}
