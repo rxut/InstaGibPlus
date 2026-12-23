@@ -82,31 +82,18 @@ simulated function float GetFRandValues()
 
 simulated function PostBeginPlay() {
 	local rotator RandRot;
-	local bbPlayer bbP;
 
 	if (Level.NetMode != NM_DedicatedServer) {
 		if (!Region.Zone.bWaterZone)
 			Trail = Spawn(class'ChunkTrail',self);
 		SetTimer(0.1, true);
 	}
-	bbP = bbPlayer(Owner);
 
-	if (bbP != None)
-	{
-		R1 = GetFRandValues();
-		R2 = GetFRandValues();
-		R3 = GetFRandValues();
-		R4 = GetFRandValues();
-		RBounce = GetFRandValues();
-	}
-	else
-	{
-		R1 = FRand();
-		R2 = FRand();
-		R3 = FRand();
-		R4 = FRand();
-		RBounce = FRand();
-	}
+	R1 = GetFRandValues();
+	R2 = GetFRandValues();
+	R3 = GetFRandValues();
+	R4 = GetFRandValues();
+	RBounce = GetFRandValues();
 
 	if (Role == ROLE_Authority) {
 		Chunkie = ST_UTChunkInfo(Owner);

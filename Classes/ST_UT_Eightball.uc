@@ -496,8 +496,6 @@ simulated function DetCancelDeterministicLoad(bool bServerSide, optional int Mov
 	DetCachedChargeData = 0;
 	ClientRocketsLoaded = 0;
 	bClientDone = false;
-	bDetCooldownFireTap = false;
-	bDetCooldownAltTap = false;
 	bRotated = false;
 	bForceFire = false;
 	bForceAltFire = false;
@@ -956,8 +954,6 @@ simulated function bool DetProcessStep(
 				&& NumRockets <= 1
 				&& DetPrimaryLoadElapsed < DetChargeInterval)
 				bBudgetLimitReached = false;
-		if (DetInternalBudget > 1 || NumRockets > 1)
-			bDetSuppressPrimaryFirstBudgetAuto = false;
 
 		if (NumRockets >= 6 || bBudgetLimitReached) {
 			if (bServerSide) {
@@ -1318,8 +1314,6 @@ simulated function FiringRockets()
 
 	if (IsInState('ClientAltFiring'))
 		bAlt = true;
-	else
-		bAlt = false;
 
 	Super.FiringRockets();
 
@@ -1433,7 +1427,6 @@ simulated function SpawnClientSideRockets(int NumRockets, optional bool bNoVisua
 		if (r != None)
 		{
 			r.Instigator = PawnOwner;
-			r.WImp = WImp;
 			r.NumExtraRockets = 0; 
 			r.RemoteRole = ROLE_None;
 			r.bClientVisualOnly = true;
@@ -1539,8 +1532,6 @@ state FireRockets
 				bLockedOn=False;
 			}
 		}
-		else 
-			BestTarget = None;
 		bPendingLock = false;
 		bPointing = true;
 		FireRot = AdjustedAim;
@@ -1876,10 +1867,6 @@ simulated function PlaySelect() {
 	DetResetPrimaryCycle(true);
 	DetResetAltCycle(true);
 	bDetSwitchSettlementPending = false;
-	if (Pawn(Owner) != none) {
-		if (Pawn(Owner).bFire != 0 && !DetOwnerInstantEnabled())
-			bDetSuppressPrimaryFirstBudgetAuto = true;
-	}
 	bTightWad = false;
 	DetCachedChargeData = 0;
 	ClientRocketsLoaded = 0;

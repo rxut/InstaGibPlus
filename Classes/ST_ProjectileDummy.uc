@@ -24,8 +24,6 @@ var bool bCompActive;
 var ST_ProjectileDummy Next;
 var UTPure IGPlus_Pure; // whose ProjDummies list this is in
 
-var bool bHistoryCleared;
-
 var bool WasColliding;
 var bool WasBlockingActors;
 var bool WasBlockingPlayers;
@@ -69,26 +67,11 @@ event Destroyed() {
 }
 
 event Tick(float DeltaTime) {
-    local int i;
     super.Tick(DeltaTime);
 
     if (Actual == none || Actual.bDeleteMe) {
-        if (!bHistoryCleared) {
-            for (i = 0; i < arraycount(Data); i++) {
-                Data[i].ServerTimeStamp = 0;
-            }
-            DataIndex = 0;
-
-            if (bCompActive) {
-                CompEnd();
-            }
-
-            bHistoryCleared = true;
-        }
         Destroy();
         return;
-    } else {
-        bHistoryCleared = false;
     }
 
     FillData(Data[DataIndex]);

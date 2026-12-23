@@ -245,9 +245,6 @@ simulated function NN_TraceFire(optional float Accuracy)
 	local bbPlayer bbP;
 	local bool bHeadshot;
 
-	if (Owner.IsA('Bot'))
-		return;
-
 	yModInit();
 
 	bbP = bbPlayer(Owner);
@@ -272,9 +269,6 @@ simulated function NN_TraceFire(optional float Accuracy)
 
 simulated function bool NN_ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vector X, Vector Y, Vector Z)
 {
-	if (Owner.IsA('Bot'))
-		return false;
-
 	NN_DoShellCase(PlayerPawn(Owner), Owner.Location + CDO + 30 * X + (2.8 * yMod+5.0) * Y - Z * 1, X, Y, Z);
 
 	if (Other == Level || Other.IsA('Mover')) {
@@ -339,10 +333,7 @@ function ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vect
 	DoShellCase(PlayerPawn(Owner), realLoc + 20 * X + FireOffset.Y * Y + Z, X,Y,Z);
 
 	if (Other == Level) {
-		if (bNewNet)
-			Spawn(class'NN_UT_HeavyWallHitEffectOwnerHidden',Owner,, HitLocation+HitNormal, Rotator(HitNormal));
-		else
-			Spawn(class'UT_HeavyWallHitEffect',,, HitLocation+HitNormal, Rotator(HitNormal));
+		Spawn(class'NN_UT_HeavyWallHitEffectOwnerHidden',Owner,, HitLocation+HitNormal, Rotator(HitNormal));
 	} else if ((Other != self) && (Other != Owner) && (Other != None)) {
 		if (Other.bIsPawn)
 			Other.PlaySound(Sound 'ChunkHit',, 4.0,,100);
@@ -368,10 +359,7 @@ function ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vect
 				MyDamageType);
 		}
 		if (!Other.bIsPawn && !Other.IsA('Carcass')) {
-			if (bNewNet)
-				spawn(class'NN_UT_SpriteSmokePuffOwnerHidden',Owner,,HitLocation+HitNormal*9);
-			else
-				spawn(class'UT_SpriteSmokePuff',,,HitLocation+HitNormal*9);
+			spawn(class'NN_UT_SpriteSmokePuffOwnerHidden',Owner,,HitLocation+HitNormal*9);
 		}
 	}
 }
@@ -391,9 +379,6 @@ simulated function NN_DoShellCase(PlayerPawn Pwner, vector HitLoc, Vector X, Vec
 simulated function DoShellCase(PlayerPawn Pwner, vector HitLoc, Vector X, Vector Y, Vector Z)
 {
 	local UT_Shellcase s;
-
-	if (Owner.IsA('Bot'))
-		return;
 
 	if (RemoteRole < ROLE_Authority) {
 		s = Spawn(class'NN_UT_ShellCaseOwnerHidden', Pwner,, HitLoc);

@@ -158,13 +158,13 @@ simulated function HandleDetClientFire(bool bAlt, rotator StepView, vector StepL
 		PlayAltFiring();
 		BP.IGPlus_NoteOwnBall(None, Level.TimeSeconds);
 		if (BP.ClientWeaponSettingsData.bShockProjectileUseClientSideAnimations)
-			ClientSpawnAltProjectileEffects(true, StepView, StepLoc);
+			ClientSpawnAltProjectileEffects(StepView, StepLoc);
 		BP.IGPlus_SKPredictShockBall(IGPlus_ShotStart(StepView, StepLoc), StepView);
 	} else {
 		PlayFiring();
 		bOwnDisc = IGPlus_OwnDiscOnBeam(BP, StepView, StepLoc);
 		if (IGPlus_ClientBeam(BP))
-			ClientTraceFire(true, StepView, StepLoc, bOwnDisc);
+			ClientTraceFire(StepView, StepLoc, bOwnDisc);
 		else
 			BP.IGPlus_OwnBallVerdict = 0; // nothing drawn here: the server's trace decides
 		if (bOwnDisc && BP.IGPlus_PredictsDiscBoost())
@@ -338,13 +338,6 @@ simulated function bool ClientFire(float Value) {
 		if (IsDetActive()) {
 			return true;
 		}
-
-		if (!Super.ClientFire(Value))
-			return false;
-
-		if (IGPlus_ClientBeam(bbP))
-			ClientTraceFire();
-		return true;
 	}
 	
 	return Super.ClientFire(Value);
@@ -359,7 +352,6 @@ simulated function bool IGPlus_ClientBeam(bbPlayer BP) {
 
 // Client-side shock beam tracing and effect spawning
 simulated function ClientTraceFire(
-	optional bool bUseShotData,
 	optional rotator ShotView,
 	optional vector ShotLoc,
 	optional bool bToOwnDisc // the beam met our own disc (IGPlus_OwnDiscOnBeam)
@@ -386,13 +378,8 @@ simulated function ClientTraceFire(
 
 	yModInit();
 
-	if (bUseShotData) {
-		AimRot = ShotView;
-		AimLoc = ShotLoc;
-	} else {
-		AimRot = PawnOwner.ViewRotation;
-		AimLoc = Owner.Location;
-	}
+	AimRot = ShotView;
+	AimLoc = ShotLoc;
 
 	GetAxes(AimRot, X, Y, Z);
 
@@ -448,11 +435,8 @@ simulated function ClientTraceFire(
 		IGPlus_DebugBeam("client", StartTrace, X, Reach);
 		if (bbP.IGPlus_PredictiveShockCombos()) {
 			// A deterministic shot's move carries our verdict to the server.
-			if (bUseShotData)
-				Ball = IGPlus_ClientOwnBall(bbP, StartTrace, X, Reach);
-			else
-				Ball = IGPlus_OwnBallNoVerdict(bbP, StartTrace, X, Reach);
-			if (bUseShotData && bbP.bDrawDebugData)
+			Ball = IGPlus_ClientOwnBall(bbP, StartTrace, X, Reach);
+			if (bbP.bDrawDebugData)
 				bbP.ClientDebugMessage("Shock beam (client) verdict on our own balls: "$IGPlus_VerdictName(bbP.IGPlus_OwnBallVerdict));
 		}
 		if (Ball != None) {
@@ -724,13 +708,6 @@ simulated function bool ClientAltFire(float Value) {
 		if (IsDetActive()) {
 			return true;
 		}
-
-		if (!Super.ClientAltFire(Value))
-			return false;
-
-		if (bbP.ClientWeaponSettingsData.bShockProjectileUseClientSideAnimations)
-			ClientSpawnAltProjectileEffects();
-		return true;
 	}
 	
 	return Super.ClientAltFire(Value); 
@@ -751,7 +728,6 @@ simulated function vector IGPlus_ShotStart(rotator Aim, vector Loc) {
 }
 
 simulated function ClientSpawnAltProjectileEffects(
-	optional bool bUseShotData,
 	optional rotator ShotView,
 	optional vector ShotLoc
 ) {
@@ -772,13 +748,8 @@ simulated function ClientSpawnAltProjectileEffects(
 	else
 		Hand = 1.0;
 
-	if (bUseShotData) {
-		AimRot = ShotView;
-		AimLoc = ShotLoc;
-	} else {
-		AimRot = PawnOwner.ViewRotation;
-		AimLoc = Owner.Location;
-	}
+	AimRot = ShotView;
+	AimLoc = ShotLoc;
 
 	GetAxes(AimRot, X, Y, Z);
 	
@@ -1288,8 +1259,6 @@ function SpawnEffect(vector HitLocation, vector SmokeLocation)
 	if (IsPingCompEnabled() && IGPlus_ClientBeam(bbP)) {
 
 		ServerBeamHidden = Spawn(class'ST_ShockBeamOwnerHidden', Owner,, SmokeLocation, SmokeRotation);
-		ServerBeamHidden.bOwnerNoSee = true;
-		ServerBeamHidden.bAlreadyHidden = false;
 
 		ServerBeamHidden.MoveAmount = DVector/NumPoints;
 		ServerBeamHidden.NumPuffs = NumPoints - 1;

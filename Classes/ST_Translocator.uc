@@ -214,10 +214,6 @@ simulated function bool ClientFire(float Value)
         PlayFiring();
         return true;
     }
-	else if ( bOut && bCanClientFire && (ServerTimeSinceTargetSpawn > 0.8) )
-	{
-		return false;
-	}
 
     return false;
 }

@@ -109,9 +109,6 @@ simulated function NN_TraceFire()
 	local actor Other;
 	local bbPlayer bbP;
 
-	if (Owner.IsA('Bot'))
-		return;
-
 	yModInit();
 
 	bbP = bbPlayer(Owner);
@@ -144,15 +141,12 @@ simulated function NN_TraceFire()
 	bbP.xxNN_Fire(Level.TimeSeconds, -1, bbP.Location, bbP.Velocity, bbP.ViewRotation, Other, HitLocation, HitDiff, false);
 }
 
-simulated function bool NN_ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vector X, Vector Y, Vector Z)
+simulated function NN_ProcessTraceHit(Actor Other, Vector HitLocation, Vector HitNormal, Vector X, Vector Y, Vector Z)
 {
 
 	local bbPlayer bbP;
 	local vector Offset;
 	local vector HitOffset;
-
-	if (Owner.IsA('Bot'))
-		return false;
 
 	if (Other==None)
 	{
@@ -164,7 +158,7 @@ simulated function bool NN_ProcessTraceHit(Actor Other, Vector HitLocation, Vect
 	}
 
 	bbP = bbPlayer(Owner);
-	if (bbP == none) return false;
+	if (bbP == none) return;
 
 	Offset = CDO + (FireOffset.X + 20) * X + Y * yMod + FireOffset.Z * Z;
 
@@ -181,7 +175,6 @@ simulated function bool NN_ProcessTraceHit(Actor Other, Vector HitLocation, Vect
 
 	
 	class'bbPlayerStatics'.static.PlayClientHitResponse(Pawn(Owner), Other, HitDamage, MyDamageType);
-	return false;
 }
 
 function Fire ( float Value )

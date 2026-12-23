@@ -197,7 +197,7 @@ simulated function Landed( vector HitNormal )
 			return;
 		}
 
-	if ( bClientVisualOnly == false && Level.NetMode != NM_DedicatedServer )
+	if ( Level.NetMode != NM_DedicatedServer )
 	{
 		D = Spawn(class'Botpack.DirectionalBlast',self);
 		if ( D != None )
@@ -237,7 +237,7 @@ simulated function HitWall (vector HitNormal, actor Wall)
 			return;
 		}
 
-	if ( bClientVisualOnly == false && Level.NetMode != NM_DedicatedServer )
+	if ( Level.NetMode != NM_DedicatedServer )
 	{
 		D = Spawn(class'Botpack.DirectionalBlast',self);
 		if ( D != None )

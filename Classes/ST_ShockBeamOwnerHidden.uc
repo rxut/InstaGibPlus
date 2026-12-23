@@ -52,7 +52,6 @@ simulated function Tick(float F)
             bAlreadyHidden = true;
         }
     }
-    return;
 }
 
 defaultproperties {
