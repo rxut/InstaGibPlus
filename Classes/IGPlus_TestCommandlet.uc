@@ -1337,6 +1337,46 @@ function TestDyingKeepMiscData() {
 		"Dying_trade_keeps_kick_count_fire_and_merge");
 }
 
+// The names an admin can read and change are plain text: each has to be a
+// setting, be there once, and be found however it is typed.
+function TestSettingKeys() {
+	local ServerSettings S;
+	local WeaponSettings W;
+	local string Key;
+	local bool bOk;
+	local int i, j;
+
+	S = new(none) class'ServerSettings';
+	bOk = true;
+	for (i = 0; class'ServerSettings'.static.SettingKey(i) != ""; i++) {
+		Key = class'ServerSettings'.static.SettingKey(i);
+		if (S.GetPropertyText(Key) == "" || class'ServerSettings'.static.NormalizeKey(Caps(Key)) != Key)
+			bOk = false;
+		for (j = 0; j < i; j++)
+			if (class'ServerSettings'.static.SettingKey(j) ~= Key)
+				bOk = false;
+	}
+	LogTestResult(bOk && i == 58, "Server_setting_names_are_settings");
+
+	W = new(none) class'WeaponSettings';
+	bOk = true;
+	for (i = 0; class'WeaponSettings'.static.SettingKey(i) != ""; i++) {
+		Key = class'WeaponSettings'.static.SettingKey(i);
+		if (W.GetPropertyText(Key) == "" || class'WeaponSettings'.static.NormalizeKey(Caps(Key)) != Key)
+			bOk = false;
+		for (j = 0; j < i; j++)
+			if (class'WeaponSettings'.static.SettingKey(j) ~= Key)
+				bOk = false;
+	}
+	LogTestResult(bOk && i == 153, "Weapon_setting_names_are_settings");
+
+	LogTestResult(class'ServerSettings'.static.NormalizeKey("") == ""
+		&& class'ServerSettings'.static.NormalizeKey("RocketDamage") == ""
+		&& class'WeaponSettings'.static.NormalizeKey("bWarmup") == ""
+		&& class'WeaponSettings'.static.NormalizeKey("rocketdamage") == "RocketDamage",
+		"Unknown_setting_names_are_refused");
+}
+
 event int main(string Params) {
 	TestDataBuffer();
 	TestDetEffectiveAnimTime();
@@ -1365,5 +1405,6 @@ event int main(string Params) {
 	TestTransitionFrames();
 	TestHeadHitbox();
 	TestHeadTween();
+	TestSettingKeys();
 	return 0;
 }

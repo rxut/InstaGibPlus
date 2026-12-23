@@ -1035,6 +1035,8 @@ function IGPlus_ServerSendSetting(string Key) {
 }
 
 function IGPlus_ServerRequestSettings() {
+	local int i;
+
 	if (bAdmin == false || zzUTPure == none || zzUTPure.Settings == none) {
 		IGPlus_ServerSettingsInit();
 		IGPlus_ServerSettingsDone(false);
@@ -1043,69 +1045,8 @@ function IGPlus_ServerRequestSettings() {
 
 	IGPlus_ServerSettingsInit();
 
-	IGPlus_ServerSendSetting("bAutoPause");
-	IGPlus_ServerSendSetting("PauseTotalTime");
-	IGPlus_ServerSendSetting("PauseTime");
-	IGPlus_ServerSendSetting("bForceDemo");
-	IGPlus_ServerSendSetting("bAutoDebugData");
-	IGPlus_ServerSendSetting("bRestrictTrading");
-	IGPlus_ServerSendSetting("MaxTradeTimeMargin");
-	IGPlus_ServerSendSetting("TradePingMargin");
-	IGPlus_ServerSendSetting("bEnableAllWeaponTrades");
-	IGPlus_ServerSendSetting("KillCamDelay");
-	IGPlus_ServerSendSetting("KillCamDuration");
-
-	IGPlus_ServerSendSetting("bWarmup");
-	IGPlus_ServerSendSetting("bCoaches");
-	IGPlus_ServerSendSetting("Timeouts");
-	IGPlus_ServerSendSetting("bFastTeams");
-	IGPlus_ServerSendSetting("bUseClickboard");
-	IGPlus_ServerSendSetting("bAdvancedTeamSay");
-	IGPlus_ServerSendSetting("bAllowMultiWeapon");
-	IGPlus_ServerSendSetting("bDelayedPickupSpawn");
-	IGPlus_ServerSendSetting("bUseFastWeaponSwitch");
-	IGPlus_ServerSendSetting("bEnablePredictedSwitching");
-	IGPlus_ServerSendSetting("bEnablePredictedTranslocation");
-	IGPlus_ServerSendSetting("bEnablePredictedSelfKnockback");
-	IGPlus_ServerSendSetting("bEnablePushSafeAim");
-	IGPlus_ServerSendSetting("bEnableDeterministicTranslocator");
-	IGPlus_ServerSendSetting("bEnablePredictedDiscBoost");
-	IGPlus_ServerSendSetting("bTellSpectators");
-
-	IGPlus_ServerSendSetting("bJumpingPreservesMomentum");
-	IGPlus_ServerSendSetting("bOldLandingMomentum");
-	IGPlus_ServerSendSetting("bEnableSingleButtonDodge");
-	IGPlus_ServerSendSetting("bUseFlipAnimation");
-	IGPlus_ServerSendSetting("bEnableWallDodging");
-	IGPlus_ServerSendSetting("bDodgePreserveZMomentum");
-	IGPlus_ServerSendSetting("MaxMultiDodges");
-	IGPlus_ServerSendSetting("BrightskinMode");
-	IGPlus_ServerSendSetting("PlayerScale");
-	IGPlus_ServerSendSetting("bAlwaysRenderFlagCarrier");
-	IGPlus_ServerSendSetting("bAlwaysRenderDroppedFlags");
-
-	IGPlus_ServerSendSetting("MaxHitError");
-	IGPlus_ServerSendSetting("MaxJitterTime");
-	IGPlus_ServerSendSetting("WarpFixDelay");
-	IGPlus_ServerSendSetting("FireTimeout");
-	IGPlus_ServerSendSetting("MinNetUpdateRate");
-	IGPlus_ServerSendSetting("MaxNetUpdateRate");
-	IGPlus_ServerSendSetting("bEnableInputReplication");
-	IGPlus_ServerSendSetting("bPlayersAlwaysRelevant");
-	IGPlus_ServerSendSetting("bEnablePingCompensatedSpawn");
-	IGPlus_ServerSendSetting("JitterBoundingMode");
-	IGPlus_ServerSendSetting("bEnableWarpFix");
-	IGPlus_ServerSendSetting("bEnableAdaptiveBuffering");
-	IGPlus_ServerSendSetting("bEnableTickInterpolation");
-	IGPlus_ServerSendSetting("AdaptiveBufferingMax");
-
-	IGPlus_ServerSendSetting("MinClientRate");
-	IGPlus_ServerSendSetting("MaxClientRate");
-
-	IGPlus_ServerSendSetting("ShowTouchedPackage");
-	IGPlus_ServerSendSetting("HitFeedbackMode");
-	IGPlus_ServerSendSetting("ShowDamageNumberMode");
-	IGPlus_ServerSendSetting("bEnableHitboxDebugMode");
+	for (i = 0; class'ServerSettings'.static.SettingKey(i) != ""; i++)
+		IGPlus_ServerSendSetting(class'ServerSettings'.static.SettingKey(i));
 
 	IGPlus_ServerSettingsDone(true);
 }
@@ -1155,6 +1096,7 @@ function IGPlus_WeaponSendSetting(string Key) {
 
 function IGPlus_WeaponRequestSettings() {
 	local IGPlus_WeaponImplementation WImp;
+	local int i;
 
 	if (bAdmin == false || zzUTPure == none) {
 		IGPlus_WeaponSettingsInit();
@@ -1171,159 +1113,8 @@ function IGPlus_WeaponRequestSettings() {
 
 	IGPlus_WeaponSettingsInit();
 
-	IGPlus_WeaponSendSetting("bEnableEnhancedSplashBio");
-	IGPlus_WeaponSendSetting("bEnableEnhancedSplashShockCombo");
-	IGPlus_WeaponSendSetting("bEnableEnhancedSplashShockProjectile");
-	IGPlus_WeaponSendSetting("bEnableEnhancedSplashRipperSecondary");
-	IGPlus_WeaponSendSetting("bEnableEnhancedSplashFlakSlug");
-	IGPlus_WeaponSendSetting("bEnableEnhancedSplashRockets");
-	IGPlus_WeaponSendSetting("bEnhancedSplashIgnoreStationaryPawns");
-	IGPlus_WeaponSendSetting("SplashMaxDiffraction");
-	IGPlus_WeaponSendSetting("SplashMinDiffractionDistance");
-	IGPlus_WeaponSendSetting("SplashWraparoundRadiusScale");
-	IGPlus_WeaponSendSetting("HeadHalfHeight");
-	IGPlus_WeaponSendSetting("HeadRadius");
-	IGPlus_WeaponSendSetting("bEnablePingCompensation");
-	IGPlus_WeaponSendSetting("bEnableTrades");
-	IGPlus_WeaponSendSetting("bEnableFireTimeOrder");
-	IGPlus_WeaponSendSetting("PreciseRewindTimeMaxDeviationMs");
-	IGPlus_WeaponSendSetting("PingCompensationMax");
-	IGPlus_WeaponSendSetting("bEnableAnimationAdaptiveHeadHitbox");
-	IGPlus_WeaponSendSetting("InvisibilityDuration");
-	IGPlus_WeaponSendSetting("ShieldBeltCharge");
-	IGPlus_WeaponSendSetting("ArmorCharge");
-	IGPlus_WeaponSendSetting("ThighPadsCharge");
-	IGPlus_WeaponSendSetting("HealthPackHealingAmount");
-	IGPlus_WeaponSendSetting("WarheadSelectTime");
-	IGPlus_WeaponSendSetting("WarheadDownTime");
-	IGPlus_WeaponSendSetting("SniperSelectTime");
-	IGPlus_WeaponSendSetting("SniperDownTime");
-	IGPlus_WeaponSendSetting("SniperDamage");
-	IGPlus_WeaponSendSetting("SniperHeadshotDamage");
-	IGPlus_WeaponSendSetting("SniperMomentum");
-	IGPlus_WeaponSendSetting("SniperHeadshotMomentum");
-	IGPlus_WeaponSendSetting("SniperReloadTime");
-	IGPlus_WeaponSendSetting("SniperUseReducedHitbox");
-	IGPlus_WeaponSendSetting("EightballSelectTime");
-	IGPlus_WeaponSendSetting("EightballDownTime");
-	IGPlus_WeaponSendSetting("RocketDamage");
-	IGPlus_WeaponSendSetting("RocketSelfDamage");
-	IGPlus_WeaponSendSetting("RocketHurtRadius");
-	IGPlus_WeaponSendSetting("RocketMomentum");
-	IGPlus_WeaponSendSetting("RocketSpreadSpacingDegrees");
-	IGPlus_WeaponSendSetting("RocketSpeed");
-	IGPlus_WeaponSendSetting("GrenadeDamage");
-	IGPlus_WeaponSendSetting("GrenadeHurtRadius");
-	IGPlus_WeaponSendSetting("GrenadeMomentum");
-	IGPlus_WeaponSendSetting("RocketCompensatePing");
-	IGPlus_WeaponSendSetting("FlakSelectTime");
-	IGPlus_WeaponSendSetting("FlakPostSelectTime");
-	IGPlus_WeaponSendSetting("FlakDownTime");
-	IGPlus_WeaponSendSetting("FlakChunkDamage");
-	IGPlus_WeaponSendSetting("FlakChunkMomentum");
-	IGPlus_WeaponSendSetting("FlakChunkLifespan");
-	IGPlus_WeaponSendSetting("FlakChunkDropOffStart");
-	IGPlus_WeaponSendSetting("FlakChunkDropOffEnd");
-	IGPlus_WeaponSendSetting("FlakChunkDropOffDamageRatio");
-	IGPlus_WeaponSendSetting("FlakChunkRandomSpread");
-	IGPlus_WeaponSendSetting("FlakChunkRandomSpreadSize");
-	IGPlus_WeaponSendSetting("FlakSlugDamage");
-	IGPlus_WeaponSendSetting("FlakSlugHurtRadius");
-	IGPlus_WeaponSendSetting("FlakSlugMomentum");
-	IGPlus_WeaponSendSetting("FlakCompensatePing");
-	IGPlus_WeaponSendSetting("RipperSelectTime");
-	IGPlus_WeaponSendSetting("RipperDownTime");
-	IGPlus_WeaponSendSetting("RipperHeadshotDamage");
-	IGPlus_WeaponSendSetting("RipperHeadShotDamageWallMultiplier");
-	IGPlus_WeaponSendSetting("RipperHeadshotMomentum");
-	IGPlus_WeaponSendSetting("RipperPrimaryDamage");
-	IGPlus_WeaponSendSetting("RipperPrimaryDamageWallMultiplier");
-	IGPlus_WeaponSendSetting("RipperPrimaryMomentum");
-	IGPlus_WeaponSendSetting("RipperSecondaryHurtRadius");
-	IGPlus_WeaponSendSetting("RipperSecondaryDamage");
-	IGPlus_WeaponSendSetting("RipperSecondaryMomentum");
-	IGPlus_WeaponSendSetting("RipperCompensatePing");
-	IGPlus_WeaponSendSetting("MinigunSelectTime");
-	IGPlus_WeaponSendSetting("MinigunDownTime");
-	IGPlus_WeaponSendSetting("MinigunSpinUpTime");
-	IGPlus_WeaponSendSetting("MinigunUnwindTime");
-	IGPlus_WeaponSendSetting("MinigunBulletInterval");
-	IGPlus_WeaponSendSetting("MinigunAlternateBulletInterval");
-	IGPlus_WeaponSendSetting("MinigunMinDamage");
-	IGPlus_WeaponSendSetting("MinigunMaxDamage");
-	IGPlus_WeaponSendSetting("MinigunAltMinDamage");
-	IGPlus_WeaponSendSetting("MinigunAltMaxDamage");
-	IGPlus_WeaponSendSetting("PulseSelectTime");
-	IGPlus_WeaponSendSetting("PulseDownTime");
-	IGPlus_WeaponSendSetting("PulseSphereDamage");
-	IGPlus_WeaponSendSetting("PulseSphereMomentum");
-	IGPlus_WeaponSendSetting("PulseSphereSpeed");
-	IGPlus_WeaponSendSetting("PulseSphereFireRate");
-	IGPlus_WeaponSendSetting("PulseSphereCollisionRadius");
-	IGPlus_WeaponSendSetting("PulseSphereCollisionHeight");
-	IGPlus_WeaponSendSetting("PulseBoltDPS");
-	IGPlus_WeaponSendSetting("PulseBoltMomentum");
-	IGPlus_WeaponSendSetting("PulseBoltMaxAccumulate");
-	IGPlus_WeaponSendSetting("PulseBoltGrowthDelay");
-	IGPlus_WeaponSendSetting("PulseBoltMaxSegments");
-	IGPlus_WeaponSendSetting("PulseCompensatePing");
-	IGPlus_WeaponSendSetting("ShockSelectTime");
-	IGPlus_WeaponSendSetting("ShockDownTime");
-	IGPlus_WeaponSendSetting("ShockBeamDamage");
-	IGPlus_WeaponSendSetting("ShockBeamMomentum");
-	IGPlus_WeaponSendSetting("ShockBeamUseReducedHitbox");
-	IGPlus_WeaponSendSetting("ShockProjectileDamage");
-	IGPlus_WeaponSendSetting("ShockProjectileHurtRadius");
-	IGPlus_WeaponSendSetting("ShockProjectileMomentum");
-	IGPlus_WeaponSendSetting("ShockProjectileBlockBullets");
-	IGPlus_WeaponSendSetting("ShockProjectileBlockFlakChunk");
-	IGPlus_WeaponSendSetting("ShockProjectileBlockFlakSlug");
-	IGPlus_WeaponSendSetting("ShockProjectileTakeDamage");
-	IGPlus_WeaponSendSetting("ShockProjectileHealth");
-	IGPlus_WeaponSendSetting("ShockComboDamage");
-	IGPlus_WeaponSendSetting("ShockComboMomentum");
-	IGPlus_WeaponSendSetting("ShockComboHurtRadius");
-	IGPlus_WeaponSendSetting("ShockComboRewindMax");
-	IGPlus_WeaponSendSetting("BioSelectTime");
-	IGPlus_WeaponSendSetting("BioDownTime");
-	IGPlus_WeaponSendSetting("BioDamage");
-	IGPlus_WeaponSendSetting("BioMomentum");
-	IGPlus_WeaponSendSetting("BioPrimaryInstantExplosion");
-	IGPlus_WeaponSendSetting("BioAltDamage");
-	IGPlus_WeaponSendSetting("BioAltMomentum");
-	IGPlus_WeaponSendSetting("BioHurtRadiusBase");
-	IGPlus_WeaponSendSetting("BioHurtRadiusMax");
-	IGPlus_WeaponSendSetting("BioCompensatePing");
-	IGPlus_WeaponSendSetting("EnforcerSelectTime");
-	IGPlus_WeaponSendSetting("EnforcerDownTime");
-	IGPlus_WeaponSendSetting("EnforcerDamage");
-	IGPlus_WeaponSendSetting("EnforcerMomentum");
-	IGPlus_WeaponSendSetting("EnforcerReloadTime");
-	IGPlus_WeaponSendSetting("EnforcerReloadTimeAlt");
-	IGPlus_WeaponSendSetting("EnforcerReloadTimeRepeat");
-	IGPlus_WeaponSendSetting("EnforcerUseReducedHitbox");
-	IGPlus_WeaponSendSetting("EnforcerAllowDouble");
-	IGPlus_WeaponSendSetting("EnforcerDamageDouble");
-	IGPlus_WeaponSendSetting("EnforcerMomentumDouble");
-	IGPlus_WeaponSendSetting("EnforcerShotOffsetDouble");
-	IGPlus_WeaponSendSetting("EnforcerReloadTimeDouble");
-	IGPlus_WeaponSendSetting("EnforcerReloadTimeAltDouble");
-	IGPlus_WeaponSendSetting("EnforcerReloadTimeRepeatDouble");
-	IGPlus_WeaponSendSetting("HammerSelectTime");
-	IGPlus_WeaponSendSetting("HammerDownTime");
-	IGPlus_WeaponSendSetting("HammerDamage");
-	IGPlus_WeaponSendSetting("HammerMomentum");
-	IGPlus_WeaponSendSetting("HammerSelfDamage");
-	IGPlus_WeaponSendSetting("HammerSelfMomentum");
-	IGPlus_WeaponSendSetting("HammerAltDamage");
-	IGPlus_WeaponSendSetting("HammerAltMomentum");
-	IGPlus_WeaponSendSetting("HammerAltSelfDamage");
-	IGPlus_WeaponSendSetting("HammerAltSelfMomentum");
-	IGPlus_WeaponSendSetting("TranslocatorSelectTime");
-	IGPlus_WeaponSendSetting("TranslocatorOutSelectTime");
-	IGPlus_WeaponSendSetting("TranslocatorDownTime");
-	IGPlus_WeaponSendSetting("TranslocatorHealth");
-	IGPlus_WeaponSendSetting("TranslocatorCompensatePing");
+	for (i = 0; class'WeaponSettings'.static.SettingKey(i) != ""; i++)
+		IGPlus_WeaponSendSetting(class'WeaponSettings'.static.SettingKey(i));
 
 	IGPlus_WeaponSettingsDone(true);
 }

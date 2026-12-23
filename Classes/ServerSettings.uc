@@ -114,6 +114,11 @@ struct ForceSettingsEntry{
 };
 var config array<ForceSettingsEntry> ForcedSettings;
 
+// Names of the settings an admin can change, in the menu or with "mutate IGPlusServerSet".
+// The list is in the default properties. Add a new setting there too, and raise
+// the size here and the count in IGPlus_TestCommandlet.TestSettingKeys.
+var string SettingKeys[58];
+
 // Predicted switching is built on the ServerMove path.
 function bool PredictedSwitchingActive() {
 	return bEnablePredictedSwitching && !bEnableInputReplication;
@@ -146,71 +151,34 @@ function bool AdaptiveBufferingActive() {
 	return bEnableAdaptiveBuffering && !bEnableInputReplication;
 }
 
+// "" after the last one.
+static final function string SettingKey(int i) {
+	if (i < arraycount(default.SettingKeys))
+		return default.SettingKeys[i];
+	return "";
+}
+
+// The name as we write it, however it was typed. "" if there is no such setting.
+static final function string NormalizeKey(string Key) {
+	local int i;
+
+	for (i = 0; i < arraycount(default.SettingKeys); i++)
+		if (Key ~= default.SettingKeys[i])
+			return default.SettingKeys[i];
+	return "";
+}
+
 function DumpSetting(PlayerPawn P, string S) {
 	P.ClientMessage(S$"="$GetPropertyText(S));
 }
 
 function DumpServerSettings(PlayerPawn P) {
+	local int i;
+
 	P.ClientMessage("SettingsObject="$self);
-	DumpSetting(P, "bAutoPause");
-	DumpSetting(P, "PauseTotalTime");
-	DumpSetting(P, "PauseTime");
-	DumpSetting(P, "bForceDemo");
-	DumpSetting(P, "bAutoDebugData");
-	DumpSetting(P, "bRestrictTrading");
-	DumpSetting(P, "MaxTradeTimeMargin");
-	DumpSetting(P, "TradePingMargin");
-	DumpSetting(P, "bEnableAllWeaponTrades");
-	DumpSetting(P, "KillCamDelay");
-	DumpSetting(P, "KillCamDuration");
-	DumpSetting(P, "bWarmup");
-	DumpSetting(P, "bCoaches");
-	DumpSetting(P, "Timeouts");
-	DumpSetting(P, "bFastTeams");
-	DumpSetting(P, "bUseClickboard");
-	DumpSetting(P, "bAdvancedTeamSay");
-	DumpSetting(P, "bAllowMultiWeapon");
-	DumpSetting(P, "bDelayedPickupSpawn");
-	DumpSetting(P, "bUseFastWeaponSwitch");
-	DumpSetting(P, "bTellSpectators");
-	DumpSetting(P, "bJumpingPreservesMomentum");
-	DumpSetting(P, "bOldLandingMomentum");
-	DumpSetting(P, "bEnableSingleButtonDodge");
-	DumpSetting(P, "bUseFlipAnimation");
-	DumpSetting(P, "bEnableWallDodging");
-	DumpSetting(P, "bDodgePreserveZMomentum");
-	DumpSetting(P, "MaxMultiDodges");
-	DumpSetting(P, "BrightskinMode");
-	DumpSetting(P, "PlayerScale");
-	DumpSetting(P, "bAlwaysRenderFlagCarrier");
-	DumpSetting(P, "bAlwaysRenderDroppedFlags");
-	DumpSetting(P, "MaxHitError");
-	DumpSetting(P, "MaxJitterTime");
-	DumpSetting(P, "WarpFixDelay");
-	DumpSetting(P, "FireTimeout");
-	DumpSetting(P, "DetFireClockMargin");
-	DumpSetting(P, "bEnablePredictedSwitching");
-	DumpSetting(P, "bEnablePredictedTranslocation");
-	DumpSetting(P, "bEnablePredictedSelfKnockback");
-	DumpSetting(P, "bEnablePushSafeAim");
-	DumpSetting(P, "bEnableDeterministicTranslocator");
-	DumpSetting(P, "bEnablePredictedDiscBoost");
-	DumpSetting(P, "MinNetUpdateRate");
-	DumpSetting(P, "MaxNetUpdateRate");
-	DumpSetting(P, "bEnableInputReplication");
-	DumpSetting(P, "bPlayersAlwaysRelevant");
-	DumpSetting(P, "bEnablePingCompensatedSpawn");
-	DumpSetting(P, "JitterBoundingMode");
-	DumpSetting(P, "bEnableWarpFix");
-	DumpSetting(P, "bEnableAdaptiveBuffering");
-	DumpSetting(P, "bEnableTickInterpolation");
-	DumpSetting(P, "AdaptiveBufferingMax");
-	DumpSetting(P, "MinClientRate");
-	DumpSetting(P, "MaxClientRate");
-	DumpSetting(P, "ShowTouchedPackage");
-	DumpSetting(P, "HitFeedbackMode");
-	DumpSetting(P, "ShowDamageNumberMode");
-	DumpSetting(P, "bEnableHitboxDebugMode");	
+	for (i = 0; i < arraycount(SettingKeys); i++)
+		DumpSetting(P, SettingKeys[i]);
+	DumpSetting(P, "DetFireClockMargin"); // not for the menu
 }
 
 defaultproperties
@@ -280,4 +248,63 @@ defaultproperties
 	HitFeedbackMode=HFM_Always
 	ShowDamageNumberMode=DMG_Disabled
 	bEnableHitboxDebugMode=False
+
+	SettingKeys(0)="bAutoPause"
+	SettingKeys(1)="PauseTotalTime"
+	SettingKeys(2)="PauseTime"
+	SettingKeys(3)="bForceDemo"
+	SettingKeys(4)="bAutoDebugData"
+	SettingKeys(5)="bRestrictTrading"
+	SettingKeys(6)="MaxTradeTimeMargin"
+	SettingKeys(7)="TradePingMargin"
+	SettingKeys(8)="bEnableAllWeaponTrades"
+	SettingKeys(9)="KillCamDelay"
+	SettingKeys(10)="KillCamDuration"
+	SettingKeys(11)="bWarmup"
+	SettingKeys(12)="bCoaches"
+	SettingKeys(13)="Timeouts"
+	SettingKeys(14)="bFastTeams"
+	SettingKeys(15)="bUseClickboard"
+	SettingKeys(16)="bAdvancedTeamSay"
+	SettingKeys(17)="bAllowMultiWeapon"
+	SettingKeys(18)="bDelayedPickupSpawn"
+	SettingKeys(19)="bUseFastWeaponSwitch"
+	SettingKeys(20)="bTellSpectators"
+	SettingKeys(21)="bJumpingPreservesMomentum"
+	SettingKeys(22)="bOldLandingMomentum"
+	SettingKeys(23)="bEnableSingleButtonDodge"
+	SettingKeys(24)="bUseFlipAnimation"
+	SettingKeys(25)="bEnableWallDodging"
+	SettingKeys(26)="bDodgePreserveZMomentum"
+	SettingKeys(27)="MaxMultiDodges"
+	SettingKeys(28)="BrightskinMode"
+	SettingKeys(29)="PlayerScale"
+	SettingKeys(30)="bAlwaysRenderFlagCarrier"
+	SettingKeys(31)="bAlwaysRenderDroppedFlags"
+	SettingKeys(32)="MaxHitError"
+	SettingKeys(33)="MaxJitterTime"
+	SettingKeys(34)="WarpFixDelay"
+	SettingKeys(35)="FireTimeout"
+	SettingKeys(36)="bEnablePredictedSwitching"
+	SettingKeys(37)="bEnablePredictedTranslocation"
+	SettingKeys(38)="bEnablePredictedSelfKnockback"
+	SettingKeys(39)="bEnablePushSafeAim"
+	SettingKeys(40)="bEnableDeterministicTranslocator"
+	SettingKeys(41)="bEnablePredictedDiscBoost"
+	SettingKeys(42)="MinNetUpdateRate"
+	SettingKeys(43)="MaxNetUpdateRate"
+	SettingKeys(44)="bEnableInputReplication"
+	SettingKeys(45)="bPlayersAlwaysRelevant"
+	SettingKeys(46)="bEnablePingCompensatedSpawn"
+	SettingKeys(47)="JitterBoundingMode"
+	SettingKeys(48)="bEnableWarpFix"
+	SettingKeys(49)="bEnableAdaptiveBuffering"
+	SettingKeys(50)="bEnableTickInterpolation"
+	SettingKeys(51)="AdaptiveBufferingMax"
+	SettingKeys(52)="MinClientRate"
+	SettingKeys(53)="MaxClientRate"
+	SettingKeys(54)="ShowTouchedPackage"
+	SettingKeys(55)="HitFeedbackMode"
+	SettingKeys(56)="ShowDamageNumberMode"
+	SettingKeys(57)="bEnableHitboxDebugMode"
 }

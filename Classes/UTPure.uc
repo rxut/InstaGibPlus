@@ -1468,68 +1468,6 @@ function IGPlus_DemoGlobalMessage(class<LocalMessage> Message, int Sw, PlayerRep
 	IGPlus_DemoRecSpec.ReceiveLocalizedMessage(Message, Sw, RelatedPRI_1, RelatedPRI_2);
 }
 
-function string IGPlus_NormalizeServerSettingKey(string Key) {
-	if (Key ~= "bAutoPause") return "bAutoPause";
-	if (Key ~= "PauseTotalTime") return "PauseTotalTime";
-	if (Key ~= "PauseTime") return "PauseTime";
-	if (Key ~= "bForceDemo") return "bForceDemo";
-	if (Key ~= "bAutoDebugData") return "bAutoDebugData";
-	if (Key ~= "bRestrictTrading") return "bRestrictTrading";
-	if (Key ~= "MaxTradeTimeMargin") return "MaxTradeTimeMargin";
-	if (Key ~= "TradePingMargin") return "TradePingMargin";
-	if (Key ~= "bEnableAllWeaponTrades") return "bEnableAllWeaponTrades";
-	if (Key ~= "KillCamDelay") return "KillCamDelay";
-	if (Key ~= "KillCamDuration") return "KillCamDuration";
-	if (Key ~= "bWarmup") return "bWarmup";
-	if (Key ~= "bCoaches") return "bCoaches";
-	if (Key ~= "Timeouts") return "Timeouts";
-	if (Key ~= "bFastTeams") return "bFastTeams";
-	if (Key ~= "bUseClickboard") return "bUseClickboard";
-	if (Key ~= "bAdvancedTeamSay") return "bAdvancedTeamSay";
-	if (Key ~= "bAllowMultiWeapon") return "bAllowMultiWeapon";
-	if (Key ~= "bDelayedPickupSpawn") return "bDelayedPickupSpawn";
-	if (Key ~= "bUseFastWeaponSwitch") return "bUseFastWeaponSwitch";
-	if (Key ~= "bEnablePredictedSwitching") return "bEnablePredictedSwitching";
-	if (Key ~= "bEnablePredictedTranslocation") return "bEnablePredictedTranslocation";
-	if (Key ~= "bEnablePredictedSelfKnockback") return "bEnablePredictedSelfKnockback";
-	if (Key ~= "bEnablePushSafeAim") return "bEnablePushSafeAim";
-	if (Key ~= "bEnableDeterministicTranslocator") return "bEnableDeterministicTranslocator";
-	if (Key ~= "bEnablePredictedDiscBoost") return "bEnablePredictedDiscBoost";
-	if (Key ~= "bTellSpectators") return "bTellSpectators";
-	if (Key ~= "bJumpingPreservesMomentum") return "bJumpingPreservesMomentum";
-	if (Key ~= "bOldLandingMomentum") return "bOldLandingMomentum";
-	if (Key ~= "bEnableSingleButtonDodge") return "bEnableSingleButtonDodge";
-	if (Key ~= "bUseFlipAnimation") return "bUseFlipAnimation";
-	if (Key ~= "bEnableWallDodging") return "bEnableWallDodging";
-	if (Key ~= "bDodgePreserveZMomentum") return "bDodgePreserveZMomentum";
-	if (Key ~= "MaxMultiDodges") return "MaxMultiDodges";
-	if (Key ~= "BrightskinMode") return "BrightskinMode";
-	if (Key ~= "PlayerScale") return "PlayerScale";
-	if (Key ~= "bAlwaysRenderFlagCarrier") return "bAlwaysRenderFlagCarrier";
-	if (Key ~= "bAlwaysRenderDroppedFlags") return "bAlwaysRenderDroppedFlags";
-	if (Key ~= "MaxHitError") return "MaxHitError";
-	if (Key ~= "MaxJitterTime") return "MaxJitterTime";
-	if (Key ~= "WarpFixDelay") return "WarpFixDelay";
-	if (Key ~= "FireTimeout") return "FireTimeout";
-	if (Key ~= "MinNetUpdateRate") return "MinNetUpdateRate";
-	if (Key ~= "MaxNetUpdateRate") return "MaxNetUpdateRate";
-	if (Key ~= "bEnableInputReplication") return "bEnableInputReplication";
-	if (Key ~= "bPlayersAlwaysRelevant") return "bPlayersAlwaysRelevant";
-	if (Key ~= "bEnablePingCompensatedSpawn") return "bEnablePingCompensatedSpawn";
-	if (Key ~= "JitterBoundingMode") return "JitterBoundingMode";
-	if (Key ~= "bEnableWarpFix") return "bEnableWarpFix";
-	if (Key ~= "bEnableAdaptiveBuffering") return "bEnableAdaptiveBuffering";
-	if (Key ~= "AdaptiveBufferingMax") return "AdaptiveBufferingMax";
-	if (Key ~= "bEnableTickInterpolation") return "bEnableTickInterpolation";
-	if (Key ~= "MinClientRate") return "MinClientRate";
-	if (Key ~= "MaxClientRate") return "MaxClientRate";
-	if (Key ~= "ShowTouchedPackage") return "ShowTouchedPackage";
-	if (Key ~= "HitFeedbackMode") return "HitFeedbackMode";
-	if (Key ~= "ShowDamageNumberMode") return "ShowDamageNumberMode";
-	if (Key ~= "bEnableHitboxDebugMode") return "bEnableHitboxDebugMode";
-	return "";
-}
-
 function IGPlus_ApplyServerSettingsToPlayers() {
 	local Pawn P;
 	local bbPlayer BP;
@@ -1584,7 +1522,7 @@ function IGPlus_PrintServerSetting(PlayerPawn Sender, string Key) {
 		return;
 	}
 
-	NormalKey = IGPlus_NormalizeServerSettingKey(Key);
+	NormalKey = class'ServerSettings'.static.NormalizeKey(Key);
 	if (NormalKey == "") {
 		Sender.ClientMessage("Unknown server setting:"@Key);
 		return;
@@ -1601,7 +1539,7 @@ function IGPlus_SetServerSetting(PlayerPawn Sender, string Key, string Value, op
 		return;
 	}
 
-	NormalKey = IGPlus_NormalizeServerSettingKey(Key);
+	NormalKey = class'ServerSettings'.static.NormalizeKey(Key);
 	if (NormalKey == "") {
 		Sender.ClientMessage("Unknown server setting:"@Key);
 		return;
@@ -1614,163 +1552,6 @@ function IGPlus_SetServerSetting(PlayerPawn Sender, string Key, string Value, op
 	IGPlus_ApplyWeaponSettings();
 	if (bSendFeedback)
 		Sender.ClientMessage(NormalKey$"="$Settings.GetPropertyText(NormalKey));
-}
-
-function string IGPlus_NormalizeWeaponSettingKey(string Key) {
-	if (Key ~= "bEnableEnhancedSplashBio") return "bEnableEnhancedSplashBio";
-	if (Key ~= "bEnableEnhancedSplashShockCombo") return "bEnableEnhancedSplashShockCombo";
-	if (Key ~= "bEnableEnhancedSplashShockProjectile") return "bEnableEnhancedSplashShockProjectile";
-	if (Key ~= "bEnableEnhancedSplashRipperSecondary") return "bEnableEnhancedSplashRipperSecondary";
-	if (Key ~= "bEnableEnhancedSplashFlakSlug") return "bEnableEnhancedSplashFlakSlug";
-	if (Key ~= "bEnableEnhancedSplashRockets") return "bEnableEnhancedSplashRockets";
-	if (Key ~= "bEnhancedSplashIgnoreStationaryPawns") return "bEnhancedSplashIgnoreStationaryPawns";
-	if (Key ~= "SplashMaxDiffraction") return "SplashMaxDiffraction";
-	if (Key ~= "SplashMinDiffractionDistance") return "SplashMinDiffractionDistance";
-	if (Key ~= "SplashWraparoundRadiusScale") return "SplashWraparoundRadiusScale";
-	if (Key ~= "HeadHalfHeight") return "HeadHalfHeight";
-	if (Key ~= "HeadRadius") return "HeadRadius";
-	if (Key ~= "bEnablePingCompensation") return "bEnablePingCompensation";
-	if (Key ~= "bEnableTrades") return "bEnableTrades";
-	if (Key ~= "bEnableFireTimeOrder") return "bEnableFireTimeOrder";
-	if (Key ~= "PreciseRewindTimeMaxDeviationMs") return "PreciseRewindTimeMaxDeviationMs";
-	if (Key ~= "PingCompensationMax") return "PingCompensationMax";
-	if (Key ~= "bEnableAnimationAdaptiveHeadHitbox") return "bEnableAnimationAdaptiveHeadHitbox";
-	if (Key ~= "InvisibilityDuration") return "InvisibilityDuration";
-	if (Key ~= "ShieldBeltCharge") return "ShieldBeltCharge";
-	if (Key ~= "ArmorCharge") return "ArmorCharge";
-	if (Key ~= "ThighPadsCharge") return "ThighPadsCharge";
-	if (Key ~= "HealthPackHealingAmount") return "HealthPackHealingAmount";
-	if (Key ~= "WarheadSelectTime") return "WarheadSelectTime";
-	if (Key ~= "WarheadDownTime") return "WarheadDownTime";
-	if (Key ~= "SniperSelectTime") return "SniperSelectTime";
-	if (Key ~= "SniperDownTime") return "SniperDownTime";
-	if (Key ~= "SniperDamage") return "SniperDamage";
-	if (Key ~= "SniperHeadshotDamage") return "SniperHeadshotDamage";
-	if (Key ~= "SniperMomentum") return "SniperMomentum";
-	if (Key ~= "SniperHeadshotMomentum") return "SniperHeadshotMomentum";
-	if (Key ~= "SniperReloadTime") return "SniperReloadTime";
-	if (Key ~= "SniperUseReducedHitbox") return "SniperUseReducedHitbox";
-	if (Key ~= "EightballSelectTime") return "EightballSelectTime";
-	if (Key ~= "EightballDownTime") return "EightballDownTime";
-	if (Key ~= "RocketDamage") return "RocketDamage";
-	if (Key ~= "RocketSelfDamage") return "RocketSelfDamage";
-	if (Key ~= "RocketHurtRadius") return "RocketHurtRadius";
-	if (Key ~= "RocketMomentum") return "RocketMomentum";
-	if (Key ~= "RocketSpreadSpacingDegrees") return "RocketSpreadSpacingDegrees";
-	if (Key ~= "RocketSpeed") return "RocketSpeed";
-	if (Key ~= "GrenadeDamage") return "GrenadeDamage";
-	if (Key ~= "GrenadeHurtRadius") return "GrenadeHurtRadius";
-	if (Key ~= "GrenadeMomentum") return "GrenadeMomentum";
-	if (Key ~= "RocketCompensatePing") return "RocketCompensatePing";
-	if (Key ~= "FlakSelectTime") return "FlakSelectTime";
-	if (Key ~= "FlakPostSelectTime") return "FlakPostSelectTime";
-	if (Key ~= "FlakDownTime") return "FlakDownTime";
-	if (Key ~= "FlakChunkDamage") return "FlakChunkDamage";
-	if (Key ~= "FlakChunkMomentum") return "FlakChunkMomentum";
-	if (Key ~= "FlakChunkLifespan") return "FlakChunkLifespan";
-	if (Key ~= "FlakChunkDropOffStart") return "FlakChunkDropOffStart";
-	if (Key ~= "FlakChunkDropOffEnd") return "FlakChunkDropOffEnd";
-	if (Key ~= "FlakChunkDropOffDamageRatio") return "FlakChunkDropOffDamageRatio";
-	if (Key ~= "FlakChunkRandomSpread") return "FlakChunkRandomSpread";
-	if (Key ~= "FlakChunkRandomSpreadSize") return "FlakChunkRandomSpreadSize";
-	if (Key ~= "FlakSlugDamage") return "FlakSlugDamage";
-	if (Key ~= "FlakSlugHurtRadius") return "FlakSlugHurtRadius";
-	if (Key ~= "FlakSlugMomentum") return "FlakSlugMomentum";
-	if (Key ~= "FlakCompensatePing") return "FlakCompensatePing";
-	if (Key ~= "RipperSelectTime") return "RipperSelectTime";
-	if (Key ~= "RipperDownTime") return "RipperDownTime";
-	if (Key ~= "RipperHeadshotDamage") return "RipperHeadshotDamage";
-	if (Key ~= "RipperHeadShotDamageWallMultiplier") return "RipperHeadShotDamageWallMultiplier";
-	if (Key ~= "RipperHeadshotMomentum") return "RipperHeadshotMomentum";
-	if (Key ~= "RipperPrimaryDamage") return "RipperPrimaryDamage";
-	if (Key ~= "RipperPrimaryDamageWallMultiplier") return "RipperPrimaryDamageWallMultiplier";
-	if (Key ~= "RipperPrimaryMomentum") return "RipperPrimaryMomentum";
-	if (Key ~= "RipperSecondaryHurtRadius") return "RipperSecondaryHurtRadius";
-	if (Key ~= "RipperSecondaryDamage") return "RipperSecondaryDamage";
-	if (Key ~= "RipperSecondaryMomentum") return "RipperSecondaryMomentum";
-	if (Key ~= "RipperCompensatePing") return "RipperCompensatePing";
-	if (Key ~= "MinigunSelectTime") return "MinigunSelectTime";
-	if (Key ~= "MinigunDownTime") return "MinigunDownTime";
-	if (Key ~= "MinigunSpinUpTime") return "MinigunSpinUpTime";
-	if (Key ~= "MinigunUnwindTime") return "MinigunUnwindTime";
-	if (Key ~= "MinigunBulletInterval") return "MinigunBulletInterval";
-	if (Key ~= "MinigunAlternateBulletInterval") return "MinigunAlternateBulletInterval";
-	if (Key ~= "MinigunMinDamage") return "MinigunMinDamage";
-	if (Key ~= "MinigunMaxDamage") return "MinigunMaxDamage";
-	if (Key ~= "MinigunAltMinDamage") return "MinigunAltMinDamage";
-	if (Key ~= "MinigunAltMaxDamage") return "MinigunAltMaxDamage";
-	if (Key ~= "PulseSelectTime") return "PulseSelectTime";
-	if (Key ~= "PulseDownTime") return "PulseDownTime";
-	if (Key ~= "PulseSphereDamage") return "PulseSphereDamage";
-	if (Key ~= "PulseSphereMomentum") return "PulseSphereMomentum";
-	if (Key ~= "PulseSphereSpeed") return "PulseSphereSpeed";
-	if (Key ~= "PulseSphereFireRate") return "PulseSphereFireRate";
-	if (Key ~= "PulseSphereCollisionRadius") return "PulseSphereCollisionRadius";
-	if (Key ~= "PulseSphereCollisionHeight") return "PulseSphereCollisionHeight";
-	if (Key ~= "PulseBoltDPS") return "PulseBoltDPS";
-	if (Key ~= "PulseBoltMomentum") return "PulseBoltMomentum";
-	if (Key ~= "PulseBoltMaxAccumulate") return "PulseBoltMaxAccumulate";
-	if (Key ~= "PulseBoltGrowthDelay") return "PulseBoltGrowthDelay";
-	if (Key ~= "PulseBoltMaxSegments") return "PulseBoltMaxSegments";
-	if (Key ~= "PulseCompensatePing") return "PulseCompensatePing";
-	if (Key ~= "ShockSelectTime") return "ShockSelectTime";
-	if (Key ~= "ShockDownTime") return "ShockDownTime";
-	if (Key ~= "ShockBeamDamage") return "ShockBeamDamage";
-	if (Key ~= "ShockBeamMomentum") return "ShockBeamMomentum";
-	if (Key ~= "ShockBeamUseReducedHitbox") return "ShockBeamUseReducedHitbox";
-	if (Key ~= "ShockProjectileDamage") return "ShockProjectileDamage";
-	if (Key ~= "ShockProjectileHurtRadius") return "ShockProjectileHurtRadius";
-	if (Key ~= "ShockProjectileMomentum") return "ShockProjectileMomentum";
-	if (Key ~= "ShockProjectileBlockBullets") return "ShockProjectileBlockBullets";
-	if (Key ~= "ShockProjectileBlockFlakChunk") return "ShockProjectileBlockFlakChunk";
-	if (Key ~= "ShockProjectileBlockFlakSlug") return "ShockProjectileBlockFlakSlug";
-	if (Key ~= "ShockProjectileTakeDamage") return "ShockProjectileTakeDamage";
-	if (Key ~= "ShockProjectileHealth") return "ShockProjectileHealth";
-	if (Key ~= "ShockComboDamage") return "ShockComboDamage";
-	if (Key ~= "ShockComboMomentum") return "ShockComboMomentum";
-	if (Key ~= "ShockComboHurtRadius") return "ShockComboHurtRadius";
-	if (Key ~= "ShockComboRewindMax") return "ShockComboRewindMax";
-	if (Key ~= "BioSelectTime") return "BioSelectTime";
-	if (Key ~= "BioDownTime") return "BioDownTime";
-	if (Key ~= "BioDamage") return "BioDamage";
-	if (Key ~= "BioMomentum") return "BioMomentum";
-	if (Key ~= "BioPrimaryInstantExplosion") return "BioPrimaryInstantExplosion";
-	if (Key ~= "BioAltDamage") return "BioAltDamage";
-	if (Key ~= "BioAltMomentum") return "BioAltMomentum";
-	if (Key ~= "BioHurtRadiusBase") return "BioHurtRadiusBase";
-	if (Key ~= "BioHurtRadiusMax") return "BioHurtRadiusMax";
-	if (Key ~= "BioCompensatePing") return "BioCompensatePing";
-	if (Key ~= "EnforcerSelectTime") return "EnforcerSelectTime";
-	if (Key ~= "EnforcerDownTime") return "EnforcerDownTime";
-	if (Key ~= "EnforcerDamage") return "EnforcerDamage";
-	if (Key ~= "EnforcerMomentum") return "EnforcerMomentum";
-	if (Key ~= "EnforcerReloadTime") return "EnforcerReloadTime";
-	if (Key ~= "EnforcerReloadTimeAlt") return "EnforcerReloadTimeAlt";
-	if (Key ~= "EnforcerReloadTimeRepeat") return "EnforcerReloadTimeRepeat";
-	if (Key ~= "EnforcerUseReducedHitbox") return "EnforcerUseReducedHitbox";
-	if (Key ~= "EnforcerAllowDouble") return "EnforcerAllowDouble";
-	if (Key ~= "EnforcerDamageDouble") return "EnforcerDamageDouble";
-	if (Key ~= "EnforcerMomentumDouble") return "EnforcerMomentumDouble";
-	if (Key ~= "EnforcerShotOffsetDouble") return "EnforcerShotOffsetDouble";
-	if (Key ~= "EnforcerReloadTimeDouble") return "EnforcerReloadTimeDouble";
-	if (Key ~= "EnforcerReloadTimeAltDouble") return "EnforcerReloadTimeAltDouble";
-	if (Key ~= "EnforcerReloadTimeRepeatDouble") return "EnforcerReloadTimeRepeatDouble";
-	if (Key ~= "HammerSelectTime") return "HammerSelectTime";
-	if (Key ~= "HammerDownTime") return "HammerDownTime";
-	if (Key ~= "HammerDamage") return "HammerDamage";
-	if (Key ~= "HammerMomentum") return "HammerMomentum";
-	if (Key ~= "HammerSelfDamage") return "HammerSelfDamage";
-	if (Key ~= "HammerSelfMomentum") return "HammerSelfMomentum";
-	if (Key ~= "HammerAltDamage") return "HammerAltDamage";
-	if (Key ~= "HammerAltMomentum") return "HammerAltMomentum";
-	if (Key ~= "HammerAltSelfDamage") return "HammerAltSelfDamage";
-	if (Key ~= "HammerAltSelfMomentum") return "HammerAltSelfMomentum";
-	if (Key ~= "TranslocatorSelectTime") return "TranslocatorSelectTime";
-	if (Key ~= "TranslocatorOutSelectTime") return "TranslocatorOutSelectTime";
-	if (Key ~= "TranslocatorDownTime") return "TranslocatorDownTime";
-	if (Key ~= "TranslocatorHealth") return "TranslocatorHealth";
-	if (Key ~= "TranslocatorCompensatePing") return "TranslocatorCompensatePing";
-	return "";
 }
 
 function IGPlus_ApplyWeaponSettings() {
@@ -1791,7 +1572,7 @@ function IGPlus_PrintWeaponSetting(PlayerPawn Sender, string Key) {
 		return;
 	}
 
-	NormalKey = IGPlus_NormalizeWeaponSettingKey(Key);
+	NormalKey = class'WeaponSettings'.static.NormalizeKey(Key);
 	if (NormalKey == "") {
 		Sender.ClientMessage("Unknown weapon setting:"@Key);
 		return;
@@ -1810,7 +1591,7 @@ function IGPlus_SetWeaponSetting(PlayerPawn Sender, string Key, string Value, op
 		return;
 	}
 
-	NormalKey = IGPlus_NormalizeWeaponSettingKey(Key);
+	NormalKey = class'WeaponSettings'.static.NormalizeKey(Key);
 	if (NormalKey == "") {
 		Sender.ClientMessage("Unknown weapon setting:"@Key);
 		return;
