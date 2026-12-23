@@ -1327,10 +1327,16 @@ function Save() {
 
 	// Like the console commands: the ini keeps the player's own values and
 	// the server's forced values go back on.
-	if (P != none)
-		P.IGPlus_SaveSettings();
-	else
+	if (P == none) {
 		Settings.SaveConfig();
+		return;
+	}
+	P.IGPlus_SaveSettings();
+
+	// The server reads these two from us.
+	P.IGPlus_DamageEvent_ShowOnDeath = Settings.bShowDeathReport;
+	if (P.Level.NetMode == NM_Client)
+		P.xxSetNetUpdateRate(Settings.DesiredNetUpdateRate, P.Player.CurrentNetSpeed);
 }
 
 function SaveConfigs() {
