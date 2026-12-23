@@ -247,7 +247,6 @@ simulated function Tick(float DeltaTime) {
 	A = (Level.TimeSeconds - T0) / (Dur * Level.TimeDilation);
 	O = Off * GapLeft(A);
 	if (bEnd) {
-		if (Level.TimeSeconds - T0 > IGPLUS_GLIDE_END_MAX * Level.TimeDilation)
 		if (((RealSpot() + O - PathStart) dot PathDir) >= EndDist
 			|| Level.TimeSeconds - T0 > IGPLUS_GLIDE_END_MAX * Level.TimeDilation) {
 			Finish(true);
