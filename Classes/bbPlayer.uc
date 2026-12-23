@@ -24068,6 +24068,8 @@ function IGPlus_ApplyNetcodeSetting(string Key, string Value) {
 	zzUTPure.Settings.SetPropertyText(NormalKey, Value);
 	zzUTPure.Settings.SaveConfig();
 	IGPlus_ApplyNetcodeSettingsToPlayers();
+	// Tick Interpolation on or off changes what the weapon settings lock.
+	zzUTPure.IGPlus_ApplyWeaponSettings();
 	ClientMessage(NormalKey $ "=" $ zzUTPure.Settings.GetPropertyText(NormalKey));
 }
 
