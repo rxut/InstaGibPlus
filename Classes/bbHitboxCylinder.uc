@@ -6,7 +6,6 @@ class bbHitboxCylinder extends Actor
 
 var Pawn PawnRef;
 var PlayerPawn CachedLocalPlayerPawn;
-var bool bLocalPlayerPawnCached;
 var bool bRegistered;   // with the local player, to be placed after the players are drawn
 var bool bReduced;      // a cylinder of the reduced hitbox
 
@@ -47,7 +46,7 @@ simulated function PlayerPawn GetLocalPlayerPawn()
 {
 	local PlayerPawn P;
 
-	if (bLocalPlayerPawnCached)
+	if (CachedLocalPlayerPawn != none)
 		return CachedLocalPlayerPawn;
 
 	foreach AllActors(class'PlayerPawn', P)
@@ -55,13 +54,10 @@ simulated function PlayerPawn GetLocalPlayerPawn()
 		if ( Viewport(P.Player) != none )
 		{
 			CachedLocalPlayerPawn = P;
-			bLocalPlayerPawnCached = true;
 			return P;
 		}
 	}
 
-	bLocalPlayerPawnCached = true;
-	CachedLocalPlayerPawn = none;
 	return none;
 }
 
@@ -94,7 +90,10 @@ simulated event Tick(float DeltaTime) {
 	}
 
 	bHidden = true;
-	if (NothingToShow() || Role == ROLE_Authority)
+	if (Role == ROLE_Authority)
+		return;
+	GetWeaponSettings(); // they can arrive after the cylinder
+	if (NothingToShow())
 		return;
 
 	LocalP = GetLocalPlayerPawn();
