@@ -516,322 +516,218 @@ function int WeaponSettingsMode() {
 }
 
 function WeaponSettings FindWeaponSettingsObject() {
-	local bbPlayer P;
-	local bbCHSpectator S;
-
-	P = ResolveOwnerBBPlayer();
-	if (P != none)
-		return P.IGPlus_GetWeaponSettingsObject();
-
-	S = ResolveOwnerBBSpectator();
-	if (S != none)
-		return S.IGPlus_GetWeaponSettingsObject();
-
+	if (ResolveOwnerBBPlayer() != none)
+		return ResolveOwnerBBPlayer().IGPlus_GetWeaponSettingsObject();
+	if (ResolveOwnerBBSpectator() != none)
+		return ResolveOwnerBBSpectator().IGPlus_GetWeaponSettingsObject();
 	return none;
 }
 
-function ResetLocalWeaponSettingsCache() {
-	local bbPlayer P;
-	local bbCHSpectator S;
-
-	P = ResolveOwnerBBPlayer();
-	if (P != none) {
-		P.IGPlus_WeaponSettingsInit();
-		return;
-	}
-
-	S = ResolveOwnerBBSpectator();
-	if (S != none)
-		S.IGPlus_WeaponSettingsInit();
+function string GetSettingsName() {
+	if (ResolveOwnerBBPlayer() != none)
+		return ResolveOwnerBBPlayer().IGPlus_WeaponSettingsName;
+	if (ResolveOwnerBBSpectator() != none)
+		return ResolveOwnerBBSpectator().IGPlus_WeaponSettingsName;
+	return "";
 }
 
-function bool AreWeaponSettingsLoaded() {
-	local bbPlayer P;
-	local bbCHSpectator S;
+function ResetSettingsCache() {
+	if (ResolveOwnerBBPlayer() != none)
+		ResolveOwnerBBPlayer().IGPlus_WeaponSettingsInit();
+	else if (ResolveOwnerBBSpectator() != none)
+		ResolveOwnerBBSpectator().IGPlus_WeaponSettingsInit();
+}
 
-	P = ResolveOwnerBBPlayer();
-	if (P != none)
-		return P.IGPlus_WeaponSettingsMenuLoaded;
-
-	S = ResolveOwnerBBSpectator();
-	if (S != none)
-		return S.IGPlus_WeaponSettingsMenuLoaded;
-
+function bool AreSettingsLoaded() {
+	if (ResolveOwnerBBPlayer() != none)
+		return ResolveOwnerBBPlayer().IGPlus_WeaponSettingsMenuLoaded;
+	if (ResolveOwnerBBSpectator() != none)
+		return ResolveOwnerBBSpectator().IGPlus_WeaponSettingsMenuLoaded;
 	return false;
 }
 
 function bool HasServerAdminAccess() {
-	local bbPlayer P;
-	local bbCHSpectator S;
-
-	P = ResolveOwnerBBPlayer();
-	if (P != none)
-		return P.IGPlus_WeaponSettingsMenuCanEdit;
-
-	S = ResolveOwnerBBSpectator();
-	if (S != none)
-		return S.IGPlus_WeaponSettingsMenuCanEdit;
-
+	if (ResolveOwnerBBPlayer() != none)
+		return ResolveOwnerBBPlayer().IGPlus_WeaponSettingsMenuCanEdit;
+	if (ResolveOwnerBBSpectator() != none)
+		return ResolveOwnerBBSpectator().IGPlus_WeaponSettingsMenuCanEdit;
 	return false;
 }
 
-function UpdateStatusText() {
-	if (HasServerAdminAccess() == false) {
-		if (bPendingAdminLogin && GetNowTimeSeconds() <= LoginPendingUntilTime)
-			SetStatusText(StatusLoginPendingText);
-		else
-			SetStatusText(StatusLoginText);
-	} else if (AreWeaponSettingsLoaded() == false)
-		SetStatusText(StatusLoadingText);
+function bool SendSettingsRequest() {
+	if (ResolveOwnerBBPlayer() != none)
+		ResolveOwnerBBPlayer().IGPlus_WeaponRequestSettings();
+	else if (ResolveOwnerBBSpectator() != none)
+		ResolveOwnerBBSpectator().IGPlus_WeaponRequestSettings();
 	else
-		SetStatusText(StatusAdminText);
+		return false;
+	return true;
 }
 
-function SendWeaponSetting(string Key, string Value) {
-	SendMutateCommand("IGPlusWeaponSet "$Key$" "$Value);
-}
-
-function bool AreWeaponSettingValuesEqual(string ValueA, string ValueB) {
-	return Caps(class'StringUtils'.static.Trim(ValueA)) == Caps(class'StringUtils'.static.Trim(ValueB));
-}
-
-function SaveWeaponSettingIfChanged(WeaponSettings S, string Key, string Value) {
-	local string CurrentValue;
-
-	if (S != none)
-		CurrentValue = S.GetPropertyText(Key);
-
-	if (S == none || AreWeaponSettingValuesEqual(CurrentValue, Value) == false) {
-		SendWeaponSetting(Key, Value);
-		if (S != none)
-			S.SetPropertyText(Key, Value);
-	}
-}
-
-function RequestWeaponSettings(optional bool bForce) {
-	local bbPlayer P;
-	local bbCHSpectator S;
-	local float NowTime;
-
-	NowTime = GetNowTimeSeconds();
-	if (bForce == false && NowTime < NextRefreshRequestTime)
-		return;
-
-	P = ResolveOwnerBBPlayer();
-	if (P != none) {
-		P.IGPlus_WeaponRequestSettings();
-		NextRefreshRequestTime = NowTime + 1.0;
-		return;
-	}
-
-	S = ResolveOwnerBBSpectator();
-	if (S != none) {
-		S.IGPlus_WeaponRequestSettings();
-		NextRefreshRequestTime = NowTime + 1.0;
-	}
-}
-
-function SaveWeaponSettings() {
+function SaveSettings() {
 	local WeaponSettings S;
 
 	S = FindWeaponSettingsObject();
 
-	SaveWeaponSettingIfChanged(S, "bEnableEnhancedSplashBio", BoolToString(Chk_bEnableEnhancedSplashBio.bChecked));
-	SaveWeaponSettingIfChanged(S, "bEnableEnhancedSplashShockCombo", BoolToString(Chk_bEnableEnhancedSplashShockCombo.bChecked));
-	SaveWeaponSettingIfChanged(S, "bEnableEnhancedSplashShockProjectile", BoolToString(Chk_bEnableEnhancedSplashShockProjectile.bChecked));
-	SaveWeaponSettingIfChanged(S, "bEnableEnhancedSplashRipperSecondary", BoolToString(Chk_bEnableEnhancedSplashRipperSecondary.bChecked));
-	SaveWeaponSettingIfChanged(S, "bEnableEnhancedSplashFlakSlug", BoolToString(Chk_bEnableEnhancedSplashFlakSlug.bChecked));
-	SaveWeaponSettingIfChanged(S, "bEnableEnhancedSplashRockets", BoolToString(Chk_bEnableEnhancedSplashRockets.bChecked));
-	SaveWeaponSettingIfChanged(S, "bEnhancedSplashIgnoreStationaryPawns", BoolToString(Chk_bEnhancedSplashIgnoreStationaryPawns.bChecked));
-	SaveWeaponSettingIfChanged(S, "SplashMaxDiffraction", Edit_SplashMaxDiffraction.GetValue());
-	SaveWeaponSettingIfChanged(S, "SplashMinDiffractionDistance", Edit_SplashMinDiffractionDistance.GetValue());
-	SaveWeaponSettingIfChanged(S, "SplashWraparoundRadiusScale", Edit_SplashWraparoundRadiusScale.GetValue());
-	SaveWeaponSettingIfChanged(S, "HeadHalfHeight", Edit_HeadHalfHeight.GetValue());
-	SaveWeaponSettingIfChanged(S, "HeadRadius", Edit_HeadRadius.GetValue());
+	SaveSettingIfChanged(S, "bEnableEnhancedSplashBio", BoolToString(Chk_bEnableEnhancedSplashBio.bChecked));
+	SaveSettingIfChanged(S, "bEnableEnhancedSplashShockCombo", BoolToString(Chk_bEnableEnhancedSplashShockCombo.bChecked));
+	SaveSettingIfChanged(S, "bEnableEnhancedSplashShockProjectile", BoolToString(Chk_bEnableEnhancedSplashShockProjectile.bChecked));
+	SaveSettingIfChanged(S, "bEnableEnhancedSplashRipperSecondary", BoolToString(Chk_bEnableEnhancedSplashRipperSecondary.bChecked));
+	SaveSettingIfChanged(S, "bEnableEnhancedSplashFlakSlug", BoolToString(Chk_bEnableEnhancedSplashFlakSlug.bChecked));
+	SaveSettingIfChanged(S, "bEnableEnhancedSplashRockets", BoolToString(Chk_bEnableEnhancedSplashRockets.bChecked));
+	SaveSettingIfChanged(S, "bEnhancedSplashIgnoreStationaryPawns", BoolToString(Chk_bEnhancedSplashIgnoreStationaryPawns.bChecked));
+	SaveSettingIfChanged(S, "SplashMaxDiffraction", Edit_SplashMaxDiffraction.GetValue());
+	SaveSettingIfChanged(S, "SplashMinDiffractionDistance", Edit_SplashMinDiffractionDistance.GetValue());
+	SaveSettingIfChanged(S, "SplashWraparoundRadiusScale", Edit_SplashWraparoundRadiusScale.GetValue());
+	SaveSettingIfChanged(S, "HeadHalfHeight", Edit_HeadHalfHeight.GetValue());
+	SaveSettingIfChanged(S, "HeadRadius", Edit_HeadRadius.GetValue());
 	// A grayed-out box shows what another setting makes of it, not the ini.
 	if (Chk_bEnablePingCompensation.bDisabled == false)
-		SaveWeaponSettingIfChanged(S, "bEnablePingCompensation", BoolToString(Chk_bEnablePingCompensation.bChecked));
-	SaveWeaponSettingIfChanged(S, "bEnableTrades", BoolToString(Chk_bEnableTrades.bChecked));
-	SaveWeaponSettingIfChanged(S, "bEnableFireTimeOrder", BoolToString(Chk_bEnableFireTimeOrder.bChecked));
-	SaveWeaponSettingIfChanged(S, "PreciseRewindTimeMaxDeviationMs", Edit_PreciseRewindTimeMaxDeviationMs.GetValue());
-	SaveWeaponSettingIfChanged(S, "PingCompensationMax", Edit_PingCompensationMax.GetValue());
+		SaveSettingIfChanged(S, "bEnablePingCompensation", BoolToString(Chk_bEnablePingCompensation.bChecked));
+	SaveSettingIfChanged(S, "bEnableTrades", BoolToString(Chk_bEnableTrades.bChecked));
+	SaveSettingIfChanged(S, "bEnableFireTimeOrder", BoolToString(Chk_bEnableFireTimeOrder.bChecked));
+	SaveSettingIfChanged(S, "PreciseRewindTimeMaxDeviationMs", Edit_PreciseRewindTimeMaxDeviationMs.GetValue());
+	SaveSettingIfChanged(S, "PingCompensationMax", Edit_PingCompensationMax.GetValue());
 	if (Chk_bEnableAnimationAdaptiveHeadHitbox.bDisabled == false)
-		SaveWeaponSettingIfChanged(S, "bEnableAnimationAdaptiveHeadHitbox", BoolToString(Chk_bEnableAnimationAdaptiveHeadHitbox.bChecked));
-	SaveWeaponSettingIfChanged(S, "InvisibilityDuration", Edit_InvisibilityDuration.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShieldBeltCharge", Edit_ShieldBeltCharge.GetValue());
-	SaveWeaponSettingIfChanged(S, "ArmorCharge", Edit_ArmorCharge.GetValue());
-	SaveWeaponSettingIfChanged(S, "ThighPadsCharge", Edit_ThighPadsCharge.GetValue());
-	SaveWeaponSettingIfChanged(S, "HealthPackHealingAmount", Edit_HealthPackHealingAmount.GetValue());
-	SaveWeaponSettingIfChanged(S, "WarheadSelectTime", Edit_WarheadSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "WarheadDownTime", Edit_WarheadDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "SniperSelectTime", Edit_SniperSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "SniperDownTime", Edit_SniperDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "SniperDamage", Edit_SniperDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "SniperHeadshotDamage", Edit_SniperHeadshotDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "SniperMomentum", Edit_SniperMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "SniperHeadshotMomentum", Edit_SniperHeadshotMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "SniperReloadTime", Edit_SniperReloadTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "SniperUseReducedHitbox", BoolToString(Chk_SniperUseReducedHitbox.bChecked));
-	SaveWeaponSettingIfChanged(S, "EightballSelectTime", Edit_EightballSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "EightballDownTime", Edit_EightballDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "RocketDamage", Edit_RocketDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "RocketSelfDamage", Edit_RocketSelfDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "RocketHurtRadius", Edit_RocketHurtRadius.GetValue());
-	SaveWeaponSettingIfChanged(S, "RocketMomentum", Edit_RocketMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "RocketSpreadSpacingDegrees", Edit_RocketSpreadSpacingDegrees.GetValue());
-	SaveWeaponSettingIfChanged(S, "RocketSpeed", Edit_RocketSpeed.GetValue());
-	SaveWeaponSettingIfChanged(S, "GrenadeDamage", Edit_GrenadeDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "GrenadeHurtRadius", Edit_GrenadeHurtRadius.GetValue());
-	SaveWeaponSettingIfChanged(S, "GrenadeMomentum", Edit_GrenadeMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "RocketCompensatePing", BoolToString(Chk_RocketCompensatePing.bChecked));
-	SaveWeaponSettingIfChanged(S, "FlakSelectTime", Edit_FlakSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakPostSelectTime", Edit_FlakPostSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakDownTime", Edit_FlakDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakChunkDamage", Edit_FlakChunkDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakChunkMomentum", Edit_FlakChunkMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakChunkLifespan", Edit_FlakChunkLifespan.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakChunkDropOffStart", Edit_FlakChunkDropOffStart.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakChunkDropOffEnd", Edit_FlakChunkDropOffEnd.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakChunkDropOffDamageRatio", Edit_FlakChunkDropOffDamageRatio.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakChunkRandomSpread", BoolToString(Chk_FlakChunkRandomSpread.bChecked));
-	SaveWeaponSettingIfChanged(S, "FlakChunkRandomSpreadSize", Edit_FlakChunkRandomSpreadSize.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakSlugDamage", Edit_FlakSlugDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakSlugHurtRadius", Edit_FlakSlugHurtRadius.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakSlugMomentum", Edit_FlakSlugMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "FlakCompensatePing", BoolToString(Chk_FlakCompensatePing.bChecked));
-	SaveWeaponSettingIfChanged(S, "RipperSelectTime", Edit_RipperSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "RipperDownTime", Edit_RipperDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "RipperHeadshotDamage", Edit_RipperHeadshotDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "RipperHeadShotDamageWallMultiplier", Edit_RipperHeadShotDamageWallMultiplier.GetValue());
-	SaveWeaponSettingIfChanged(S, "RipperHeadshotMomentum", Edit_RipperHeadshotMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "RipperPrimaryDamage", Edit_RipperPrimaryDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "RipperPrimaryDamageWallMultiplier", Edit_RipperPrimaryDamageWallMultiplier.GetValue());
-	SaveWeaponSettingIfChanged(S, "RipperPrimaryMomentum", Edit_RipperPrimaryMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "RipperSecondaryHurtRadius", Edit_RipperSecondaryHurtRadius.GetValue());
-	SaveWeaponSettingIfChanged(S, "RipperSecondaryDamage", Edit_RipperSecondaryDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "RipperSecondaryMomentum", Edit_RipperSecondaryMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "RipperCompensatePing", BoolToString(Chk_RipperCompensatePing.bChecked));
-	SaveWeaponSettingIfChanged(S, "MinigunSelectTime", Edit_MinigunSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "MinigunDownTime", Edit_MinigunDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "MinigunSpinUpTime", Edit_MinigunSpinUpTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "MinigunUnwindTime", Edit_MinigunUnwindTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "MinigunBulletInterval", Edit_MinigunBulletInterval.GetValue());
-	SaveWeaponSettingIfChanged(S, "MinigunAlternateBulletInterval", Edit_MinigunAlternateBulletInterval.GetValue());
-	SaveWeaponSettingIfChanged(S, "MinigunMinDamage", Edit_MinigunMinDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "MinigunMaxDamage", Edit_MinigunMaxDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "MinigunAltMinDamage", Edit_MinigunAltMinDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "MinigunAltMaxDamage", Edit_MinigunAltMaxDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseSelectTime", Edit_PulseSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseDownTime", Edit_PulseDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseSphereDamage", Edit_PulseSphereDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseSphereMomentum", Edit_PulseSphereMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseSphereSpeed", Edit_PulseSphereSpeed.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseSphereFireRate", Edit_PulseSphereFireRate.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseSphereCollisionRadius", Edit_PulseSphereCollisionRadius.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseSphereCollisionHeight", Edit_PulseSphereCollisionHeight.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseBoltDPS", Edit_PulseBoltDPS.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseBoltMomentum", Edit_PulseBoltMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseBoltMaxAccumulate", Edit_PulseBoltMaxAccumulate.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseBoltGrowthDelay", Edit_PulseBoltGrowthDelay.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseBoltMaxSegments", Edit_PulseBoltMaxSegments.GetValue());
-	SaveWeaponSettingIfChanged(S, "PulseCompensatePing", BoolToString(Chk_PulseCompensatePing.bChecked));
-	SaveWeaponSettingIfChanged(S, "ShockSelectTime", Edit_ShockSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShockDownTime", Edit_ShockDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShockBeamDamage", Edit_ShockBeamDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShockBeamMomentum", Edit_ShockBeamMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShockBeamUseReducedHitbox", BoolToString(Chk_ShockBeamUseReducedHitbox.bChecked));
-	SaveWeaponSettingIfChanged(S, "ShockProjectileDamage", Edit_ShockProjectileDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShockProjectileHurtRadius", Edit_ShockProjectileHurtRadius.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShockProjectileMomentum", Edit_ShockProjectileMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShockProjectileBlockBullets", BoolToString(Chk_ShockProjectileBlockBullets.bChecked));
-	SaveWeaponSettingIfChanged(S, "ShockProjectileBlockFlakChunk", BoolToString(Chk_ShockProjectileBlockFlakChunk.bChecked));
-	SaveWeaponSettingIfChanged(S, "ShockProjectileBlockFlakSlug", BoolToString(Chk_ShockProjectileBlockFlakSlug.bChecked));
-	SaveWeaponSettingIfChanged(S, "ShockProjectileTakeDamage", BoolToString(Chk_ShockProjectileTakeDamage.bChecked));
-	SaveWeaponSettingIfChanged(S, "ShockProjectileHealth", Edit_ShockProjectileHealth.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShockComboDamage", Edit_ShockComboDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShockComboMomentum", Edit_ShockComboMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShockComboHurtRadius", Edit_ShockComboHurtRadius.GetValue());
-	SaveWeaponSettingIfChanged(S, "ShockComboRewindMax", Edit_ShockComboRewindMax.GetValue());
-	SaveWeaponSettingIfChanged(S, "BioSelectTime", Edit_BioSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "BioDownTime", Edit_BioDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "BioDamage", Edit_BioDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "BioMomentum", Edit_BioMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "BioPrimaryInstantExplosion", BoolToString(Chk_BioPrimaryInstantExplosion.bChecked));
-	SaveWeaponSettingIfChanged(S, "BioAltDamage", Edit_BioAltDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "BioAltMomentum", Edit_BioAltMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "BioHurtRadiusBase", Edit_BioHurtRadiusBase.GetValue());
-	SaveWeaponSettingIfChanged(S, "BioHurtRadiusMax", Edit_BioHurtRadiusMax.GetValue());
-	SaveWeaponSettingIfChanged(S, "BioCompensatePing", BoolToString(Chk_BioCompensatePing.bChecked));
-	SaveWeaponSettingIfChanged(S, "EnforcerSelectTime", Edit_EnforcerSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerDownTime", Edit_EnforcerDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerDamage", Edit_EnforcerDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerMomentum", Edit_EnforcerMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerReloadTime", Edit_EnforcerReloadTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerReloadTimeAlt", Edit_EnforcerReloadTimeAlt.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerReloadTimeRepeat", Edit_EnforcerReloadTimeRepeat.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerUseReducedHitbox", BoolToString(Chk_EnforcerUseReducedHitbox.bChecked));
-	SaveWeaponSettingIfChanged(S, "EnforcerAllowDouble", BoolToString(Chk_EnforcerAllowDouble.bChecked));
-	SaveWeaponSettingIfChanged(S, "EnforcerDamageDouble", Edit_EnforcerDamageDouble.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerMomentumDouble", Edit_EnforcerMomentumDouble.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerShotOffsetDouble", Edit_EnforcerShotOffsetDouble.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerReloadTimeDouble", Edit_EnforcerReloadTimeDouble.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerReloadTimeAltDouble", Edit_EnforcerReloadTimeAltDouble.GetValue());
-	SaveWeaponSettingIfChanged(S, "EnforcerReloadTimeRepeatDouble", Edit_EnforcerReloadTimeRepeatDouble.GetValue());
-	SaveWeaponSettingIfChanged(S, "HammerSelectTime", Edit_HammerSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "HammerDownTime", Edit_HammerDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "HammerDamage", Edit_HammerDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "HammerMomentum", Edit_HammerMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "HammerSelfDamage", Edit_HammerSelfDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "HammerSelfMomentum", Edit_HammerSelfMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "HammerAltDamage", Edit_HammerAltDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "HammerAltMomentum", Edit_HammerAltMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "HammerAltSelfDamage", Edit_HammerAltSelfDamage.GetValue());
-	SaveWeaponSettingIfChanged(S, "HammerAltSelfMomentum", Edit_HammerAltSelfMomentum.GetValue());
-	SaveWeaponSettingIfChanged(S, "TranslocatorSelectTime", Edit_TranslocatorSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "TranslocatorOutSelectTime", Edit_TranslocatorOutSelectTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "TranslocatorDownTime", Edit_TranslocatorDownTime.GetValue());
-	SaveWeaponSettingIfChanged(S, "TranslocatorHealth", Edit_TranslocatorHealth.GetValue());
-	SaveWeaponSettingIfChanged(S, "TranslocatorCompensatePing", BoolToString(Chk_TranslocatorCompensatePing.bChecked));
+		SaveSettingIfChanged(S, "bEnableAnimationAdaptiveHeadHitbox", BoolToString(Chk_bEnableAnimationAdaptiveHeadHitbox.bChecked));
+	SaveSettingIfChanged(S, "InvisibilityDuration", Edit_InvisibilityDuration.GetValue());
+	SaveSettingIfChanged(S, "ShieldBeltCharge", Edit_ShieldBeltCharge.GetValue());
+	SaveSettingIfChanged(S, "ArmorCharge", Edit_ArmorCharge.GetValue());
+	SaveSettingIfChanged(S, "ThighPadsCharge", Edit_ThighPadsCharge.GetValue());
+	SaveSettingIfChanged(S, "HealthPackHealingAmount", Edit_HealthPackHealingAmount.GetValue());
+	SaveSettingIfChanged(S, "WarheadSelectTime", Edit_WarheadSelectTime.GetValue());
+	SaveSettingIfChanged(S, "WarheadDownTime", Edit_WarheadDownTime.GetValue());
+	SaveSettingIfChanged(S, "SniperSelectTime", Edit_SniperSelectTime.GetValue());
+	SaveSettingIfChanged(S, "SniperDownTime", Edit_SniperDownTime.GetValue());
+	SaveSettingIfChanged(S, "SniperDamage", Edit_SniperDamage.GetValue());
+	SaveSettingIfChanged(S, "SniperHeadshotDamage", Edit_SniperHeadshotDamage.GetValue());
+	SaveSettingIfChanged(S, "SniperMomentum", Edit_SniperMomentum.GetValue());
+	SaveSettingIfChanged(S, "SniperHeadshotMomentum", Edit_SniperHeadshotMomentum.GetValue());
+	SaveSettingIfChanged(S, "SniperReloadTime", Edit_SniperReloadTime.GetValue());
+	SaveSettingIfChanged(S, "SniperUseReducedHitbox", BoolToString(Chk_SniperUseReducedHitbox.bChecked));
+	SaveSettingIfChanged(S, "EightballSelectTime", Edit_EightballSelectTime.GetValue());
+	SaveSettingIfChanged(S, "EightballDownTime", Edit_EightballDownTime.GetValue());
+	SaveSettingIfChanged(S, "RocketDamage", Edit_RocketDamage.GetValue());
+	SaveSettingIfChanged(S, "RocketSelfDamage", Edit_RocketSelfDamage.GetValue());
+	SaveSettingIfChanged(S, "RocketHurtRadius", Edit_RocketHurtRadius.GetValue());
+	SaveSettingIfChanged(S, "RocketMomentum", Edit_RocketMomentum.GetValue());
+	SaveSettingIfChanged(S, "RocketSpreadSpacingDegrees", Edit_RocketSpreadSpacingDegrees.GetValue());
+	SaveSettingIfChanged(S, "RocketSpeed", Edit_RocketSpeed.GetValue());
+	SaveSettingIfChanged(S, "GrenadeDamage", Edit_GrenadeDamage.GetValue());
+	SaveSettingIfChanged(S, "GrenadeHurtRadius", Edit_GrenadeHurtRadius.GetValue());
+	SaveSettingIfChanged(S, "GrenadeMomentum", Edit_GrenadeMomentum.GetValue());
+	SaveSettingIfChanged(S, "RocketCompensatePing", BoolToString(Chk_RocketCompensatePing.bChecked));
+	SaveSettingIfChanged(S, "FlakSelectTime", Edit_FlakSelectTime.GetValue());
+	SaveSettingIfChanged(S, "FlakPostSelectTime", Edit_FlakPostSelectTime.GetValue());
+	SaveSettingIfChanged(S, "FlakDownTime", Edit_FlakDownTime.GetValue());
+	SaveSettingIfChanged(S, "FlakChunkDamage", Edit_FlakChunkDamage.GetValue());
+	SaveSettingIfChanged(S, "FlakChunkMomentum", Edit_FlakChunkMomentum.GetValue());
+	SaveSettingIfChanged(S, "FlakChunkLifespan", Edit_FlakChunkLifespan.GetValue());
+	SaveSettingIfChanged(S, "FlakChunkDropOffStart", Edit_FlakChunkDropOffStart.GetValue());
+	SaveSettingIfChanged(S, "FlakChunkDropOffEnd", Edit_FlakChunkDropOffEnd.GetValue());
+	SaveSettingIfChanged(S, "FlakChunkDropOffDamageRatio", Edit_FlakChunkDropOffDamageRatio.GetValue());
+	SaveSettingIfChanged(S, "FlakChunkRandomSpread", BoolToString(Chk_FlakChunkRandomSpread.bChecked));
+	SaveSettingIfChanged(S, "FlakChunkRandomSpreadSize", Edit_FlakChunkRandomSpreadSize.GetValue());
+	SaveSettingIfChanged(S, "FlakSlugDamage", Edit_FlakSlugDamage.GetValue());
+	SaveSettingIfChanged(S, "FlakSlugHurtRadius", Edit_FlakSlugHurtRadius.GetValue());
+	SaveSettingIfChanged(S, "FlakSlugMomentum", Edit_FlakSlugMomentum.GetValue());
+	SaveSettingIfChanged(S, "FlakCompensatePing", BoolToString(Chk_FlakCompensatePing.bChecked));
+	SaveSettingIfChanged(S, "RipperSelectTime", Edit_RipperSelectTime.GetValue());
+	SaveSettingIfChanged(S, "RipperDownTime", Edit_RipperDownTime.GetValue());
+	SaveSettingIfChanged(S, "RipperHeadshotDamage", Edit_RipperHeadshotDamage.GetValue());
+	SaveSettingIfChanged(S, "RipperHeadShotDamageWallMultiplier", Edit_RipperHeadShotDamageWallMultiplier.GetValue());
+	SaveSettingIfChanged(S, "RipperHeadshotMomentum", Edit_RipperHeadshotMomentum.GetValue());
+	SaveSettingIfChanged(S, "RipperPrimaryDamage", Edit_RipperPrimaryDamage.GetValue());
+	SaveSettingIfChanged(S, "RipperPrimaryDamageWallMultiplier", Edit_RipperPrimaryDamageWallMultiplier.GetValue());
+	SaveSettingIfChanged(S, "RipperPrimaryMomentum", Edit_RipperPrimaryMomentum.GetValue());
+	SaveSettingIfChanged(S, "RipperSecondaryHurtRadius", Edit_RipperSecondaryHurtRadius.GetValue());
+	SaveSettingIfChanged(S, "RipperSecondaryDamage", Edit_RipperSecondaryDamage.GetValue());
+	SaveSettingIfChanged(S, "RipperSecondaryMomentum", Edit_RipperSecondaryMomentum.GetValue());
+	SaveSettingIfChanged(S, "RipperCompensatePing", BoolToString(Chk_RipperCompensatePing.bChecked));
+	SaveSettingIfChanged(S, "MinigunSelectTime", Edit_MinigunSelectTime.GetValue());
+	SaveSettingIfChanged(S, "MinigunDownTime", Edit_MinigunDownTime.GetValue());
+	SaveSettingIfChanged(S, "MinigunSpinUpTime", Edit_MinigunSpinUpTime.GetValue());
+	SaveSettingIfChanged(S, "MinigunUnwindTime", Edit_MinigunUnwindTime.GetValue());
+	SaveSettingIfChanged(S, "MinigunBulletInterval", Edit_MinigunBulletInterval.GetValue());
+	SaveSettingIfChanged(S, "MinigunAlternateBulletInterval", Edit_MinigunAlternateBulletInterval.GetValue());
+	SaveSettingIfChanged(S, "MinigunMinDamage", Edit_MinigunMinDamage.GetValue());
+	SaveSettingIfChanged(S, "MinigunMaxDamage", Edit_MinigunMaxDamage.GetValue());
+	SaveSettingIfChanged(S, "MinigunAltMinDamage", Edit_MinigunAltMinDamage.GetValue());
+	SaveSettingIfChanged(S, "MinigunAltMaxDamage", Edit_MinigunAltMaxDamage.GetValue());
+	SaveSettingIfChanged(S, "PulseSelectTime", Edit_PulseSelectTime.GetValue());
+	SaveSettingIfChanged(S, "PulseDownTime", Edit_PulseDownTime.GetValue());
+	SaveSettingIfChanged(S, "PulseSphereDamage", Edit_PulseSphereDamage.GetValue());
+	SaveSettingIfChanged(S, "PulseSphereMomentum", Edit_PulseSphereMomentum.GetValue());
+	SaveSettingIfChanged(S, "PulseSphereSpeed", Edit_PulseSphereSpeed.GetValue());
+	SaveSettingIfChanged(S, "PulseSphereFireRate", Edit_PulseSphereFireRate.GetValue());
+	SaveSettingIfChanged(S, "PulseSphereCollisionRadius", Edit_PulseSphereCollisionRadius.GetValue());
+	SaveSettingIfChanged(S, "PulseSphereCollisionHeight", Edit_PulseSphereCollisionHeight.GetValue());
+	SaveSettingIfChanged(S, "PulseBoltDPS", Edit_PulseBoltDPS.GetValue());
+	SaveSettingIfChanged(S, "PulseBoltMomentum", Edit_PulseBoltMomentum.GetValue());
+	SaveSettingIfChanged(S, "PulseBoltMaxAccumulate", Edit_PulseBoltMaxAccumulate.GetValue());
+	SaveSettingIfChanged(S, "PulseBoltGrowthDelay", Edit_PulseBoltGrowthDelay.GetValue());
+	SaveSettingIfChanged(S, "PulseBoltMaxSegments", Edit_PulseBoltMaxSegments.GetValue());
+	SaveSettingIfChanged(S, "PulseCompensatePing", BoolToString(Chk_PulseCompensatePing.bChecked));
+	SaveSettingIfChanged(S, "ShockSelectTime", Edit_ShockSelectTime.GetValue());
+	SaveSettingIfChanged(S, "ShockDownTime", Edit_ShockDownTime.GetValue());
+	SaveSettingIfChanged(S, "ShockBeamDamage", Edit_ShockBeamDamage.GetValue());
+	SaveSettingIfChanged(S, "ShockBeamMomentum", Edit_ShockBeamMomentum.GetValue());
+	SaveSettingIfChanged(S, "ShockBeamUseReducedHitbox", BoolToString(Chk_ShockBeamUseReducedHitbox.bChecked));
+	SaveSettingIfChanged(S, "ShockProjectileDamage", Edit_ShockProjectileDamage.GetValue());
+	SaveSettingIfChanged(S, "ShockProjectileHurtRadius", Edit_ShockProjectileHurtRadius.GetValue());
+	SaveSettingIfChanged(S, "ShockProjectileMomentum", Edit_ShockProjectileMomentum.GetValue());
+	SaveSettingIfChanged(S, "ShockProjectileBlockBullets", BoolToString(Chk_ShockProjectileBlockBullets.bChecked));
+	SaveSettingIfChanged(S, "ShockProjectileBlockFlakChunk", BoolToString(Chk_ShockProjectileBlockFlakChunk.bChecked));
+	SaveSettingIfChanged(S, "ShockProjectileBlockFlakSlug", BoolToString(Chk_ShockProjectileBlockFlakSlug.bChecked));
+	SaveSettingIfChanged(S, "ShockProjectileTakeDamage", BoolToString(Chk_ShockProjectileTakeDamage.bChecked));
+	SaveSettingIfChanged(S, "ShockProjectileHealth", Edit_ShockProjectileHealth.GetValue());
+	SaveSettingIfChanged(S, "ShockComboDamage", Edit_ShockComboDamage.GetValue());
+	SaveSettingIfChanged(S, "ShockComboMomentum", Edit_ShockComboMomentum.GetValue());
+	SaveSettingIfChanged(S, "ShockComboHurtRadius", Edit_ShockComboHurtRadius.GetValue());
+	SaveSettingIfChanged(S, "ShockComboRewindMax", Edit_ShockComboRewindMax.GetValue());
+	SaveSettingIfChanged(S, "BioSelectTime", Edit_BioSelectTime.GetValue());
+	SaveSettingIfChanged(S, "BioDownTime", Edit_BioDownTime.GetValue());
+	SaveSettingIfChanged(S, "BioDamage", Edit_BioDamage.GetValue());
+	SaveSettingIfChanged(S, "BioMomentum", Edit_BioMomentum.GetValue());
+	SaveSettingIfChanged(S, "BioPrimaryInstantExplosion", BoolToString(Chk_BioPrimaryInstantExplosion.bChecked));
+	SaveSettingIfChanged(S, "BioAltDamage", Edit_BioAltDamage.GetValue());
+	SaveSettingIfChanged(S, "BioAltMomentum", Edit_BioAltMomentum.GetValue());
+	SaveSettingIfChanged(S, "BioHurtRadiusBase", Edit_BioHurtRadiusBase.GetValue());
+	SaveSettingIfChanged(S, "BioHurtRadiusMax", Edit_BioHurtRadiusMax.GetValue());
+	SaveSettingIfChanged(S, "BioCompensatePing", BoolToString(Chk_BioCompensatePing.bChecked));
+	SaveSettingIfChanged(S, "EnforcerSelectTime", Edit_EnforcerSelectTime.GetValue());
+	SaveSettingIfChanged(S, "EnforcerDownTime", Edit_EnforcerDownTime.GetValue());
+	SaveSettingIfChanged(S, "EnforcerDamage", Edit_EnforcerDamage.GetValue());
+	SaveSettingIfChanged(S, "EnforcerMomentum", Edit_EnforcerMomentum.GetValue());
+	SaveSettingIfChanged(S, "EnforcerReloadTime", Edit_EnforcerReloadTime.GetValue());
+	SaveSettingIfChanged(S, "EnforcerReloadTimeAlt", Edit_EnforcerReloadTimeAlt.GetValue());
+	SaveSettingIfChanged(S, "EnforcerReloadTimeRepeat", Edit_EnforcerReloadTimeRepeat.GetValue());
+	SaveSettingIfChanged(S, "EnforcerUseReducedHitbox", BoolToString(Chk_EnforcerUseReducedHitbox.bChecked));
+	SaveSettingIfChanged(S, "EnforcerAllowDouble", BoolToString(Chk_EnforcerAllowDouble.bChecked));
+	SaveSettingIfChanged(S, "EnforcerDamageDouble", Edit_EnforcerDamageDouble.GetValue());
+	SaveSettingIfChanged(S, "EnforcerMomentumDouble", Edit_EnforcerMomentumDouble.GetValue());
+	SaveSettingIfChanged(S, "EnforcerShotOffsetDouble", Edit_EnforcerShotOffsetDouble.GetValue());
+	SaveSettingIfChanged(S, "EnforcerReloadTimeDouble", Edit_EnforcerReloadTimeDouble.GetValue());
+	SaveSettingIfChanged(S, "EnforcerReloadTimeAltDouble", Edit_EnforcerReloadTimeAltDouble.GetValue());
+	SaveSettingIfChanged(S, "EnforcerReloadTimeRepeatDouble", Edit_EnforcerReloadTimeRepeatDouble.GetValue());
+	SaveSettingIfChanged(S, "HammerSelectTime", Edit_HammerSelectTime.GetValue());
+	SaveSettingIfChanged(S, "HammerDownTime", Edit_HammerDownTime.GetValue());
+	SaveSettingIfChanged(S, "HammerDamage", Edit_HammerDamage.GetValue());
+	SaveSettingIfChanged(S, "HammerMomentum", Edit_HammerMomentum.GetValue());
+	SaveSettingIfChanged(S, "HammerSelfDamage", Edit_HammerSelfDamage.GetValue());
+	SaveSettingIfChanged(S, "HammerSelfMomentum", Edit_HammerSelfMomentum.GetValue());
+	SaveSettingIfChanged(S, "HammerAltDamage", Edit_HammerAltDamage.GetValue());
+	SaveSettingIfChanged(S, "HammerAltMomentum", Edit_HammerAltMomentum.GetValue());
+	SaveSettingIfChanged(S, "HammerAltSelfDamage", Edit_HammerAltSelfDamage.GetValue());
+	SaveSettingIfChanged(S, "HammerAltSelfMomentum", Edit_HammerAltSelfMomentum.GetValue());
+	SaveSettingIfChanged(S, "TranslocatorSelectTime", Edit_TranslocatorSelectTime.GetValue());
+	SaveSettingIfChanged(S, "TranslocatorOutSelectTime", Edit_TranslocatorOutSelectTime.GetValue());
+	SaveSettingIfChanged(S, "TranslocatorDownTime", Edit_TranslocatorDownTime.GetValue());
+	SaveSettingIfChanged(S, "TranslocatorHealth", Edit_TranslocatorHealth.GetValue());
+	SaveSettingIfChanged(S, "TranslocatorCompensatePing", BoolToString(Chk_TranslocatorCompensatePing.bChecked));
 }
 
-function AdminLoginFromUI() {
-	local string Password;
-	local PlayerPawn P;
-
-	P = ResolveOwnerPawn();
-	if (P == none)
-		return;
-
-	Password = class'StringUtils'.static.Trim(Cmb_AdminPassword.GetValue());
-	if (Password == "") {
-		SetStatusText(LoginRequiredText);
-		return;
-	}
-
-	SavePasswordHistory(Password);
-	P.AdminLogin(Password);
-	bLoadSucceeded = false;
-	bPendingAdminLogin = true;
-	LoginPendingUntilTime = GetNowTimeSeconds() + 6.0;
-	ResetLocalWeaponSettingsCache();
-	RequestWeaponSettings(true);
-}
-
-function AdminLogoutFromUI() {
-	local PlayerPawn P;
-
-	P = ResolveOwnerPawn();
-	if (P == none)
-		return;
-
-	P.AdminLogout();
-	bLoadSucceeded = false;
-	bPendingAdminLogin = false;
-	ResetLocalWeaponSettingsCache();
-	RequestWeaponSettings(true);
-}
-
-function ConfigureResponsiveWeaponControls(Canvas C, float ControlWidth) {
+function ConfigureSettingControls(Canvas C, float ControlWidth) {
 	ConfigureFixedWidthEdit(Edit_SplashMaxDiffraction, C, ControlWidth, 80);
 	ConfigureFixedWidthEdit(Edit_SplashMinDiffractionDistance, C, ControlWidth, 80);
 	ConfigureFixedWidthEdit(Edit_SplashWraparoundRadiusScale, C, ControlWidth, 80);
@@ -988,7 +884,7 @@ function ApplyWeaponLocks() {
 	IGPlus_Checkbox(Chk_bEnableAnimationAdaptiveHeadHitbox).SetLock(bRH == false, false, S.bEnableAnimationAdaptiveHeadHitbox, bEnableAnimationAdaptiveHeadHitboxHelp, ReducedHitboxOffHelp);
 }
 
-function LoadWeaponSettings() {
+function LoadSettings() {
 	local WeaponSettings S;
 
 	S = FindWeaponSettingsObject();
@@ -1154,32 +1050,7 @@ function LoadWeaponSettings() {
 	bLoadSucceeded = true;
 }
 
-function Created() {
-	super.Created();
-
-	ControlOffset = PaddingY;
-
-	Lbl_Header = CreateLabel(HeaderText);
-	Lbl_Header.Align = TA_Center;
-	Lbl_Header.SetFont(F_Bold);
-	Lbl_Status = CreateLabel("");
-	Lbl_Status.Align = TA_Center;
-	Lbl_MoreInformation = CreateLabel(MoreInformationText);
-	Lbl_MoreInformation.Align = TA_Center;
-	Lbl_MoreInformation.SetFont(F_Bold);
-	Lbl_Login = CreateSeparator(LoginText);
-	Cmb_AdminPassword = CreatePasswordComboBox(AdminPasswordText, AdminPasswordHelp, true);
-	Cmb_AdminPassword.SetMaxLength(64);
-	Cmb_AdminPassword.SetNumericOnly(false);
-	Cmb_AdminPassword.EditBoxWidthFraction = 0.85;
-	Cmb_AdminPassword.EditBoxMinWidth = 70;
-	Cmb_AdminPassword.EditBoxMaxWidth = 65535;
-	Btn_TogglePasswordVisibility = CreateButton(TogglePasswordShowText, TogglePasswordShowHelp);
-	ControlOffset -= LineSpacing;
-	Btn_DeletePassword = CreateButton(DeletePasswordButtonText, DeletePasswordButtonHelp);
-	ControlOffset -= LineSpacing;
-	Btn_AdminAuth = CreateButton(LoginButtonText, LoginButtonHelp);
-
+function CreateSettingControls() {
 	Lbl_EnhancedSplash = CreateSeparator(EnhancedSplashText);
 	Chk_bEnableEnhancedSplashBio = CreateCheckbox(bEnableEnhancedSplashBioText, bEnableEnhancedSplashBioHelp);
 	Chk_bEnableEnhancedSplashShockCombo = CreateCheckbox(bEnableEnhancedSplashShockComboText, bEnableEnhancedSplashShockComboHelp);
@@ -1362,67 +1233,13 @@ function Created() {
 	Edit_TranslocatorDownTime = CreateEdit(ECT_Real, TranslocatorDownTimeText, TranslocatorDownTimeHelp, 16, 80);
 	Edit_TranslocatorHealth = CreateEdit(ECT_Real, TranslocatorHealthText, TranslocatorHealthHelp, 16, 80);
 	Chk_TranslocatorCompensatePing = CreateCheckbox(TranslocatorCompensatePingText, TranslocatorCompensatePingHelp);
-
-	ControlOffset += PaddingY - 4;
-	Load();
 }
 
-function BeforePaint(Canvas C, float X, float Y) {
-	local float WndWidth;
-	local float Top;
-	local bool bAdmin;
-	local bool bShowSettings, bShowBeam;
+function LayoutSettingControls(bool bShowSettings, float WndWidth, out float Top) {
+	local bool bShowBeam;
 	local bool bShowOther, bShowPickups, bShowSniper, bShowRifle;
 	local int Mode;
 
-	super.BeforePaint(C, X, Y);
-
-	// A new match gives us a new player, and this window outlives the match.
-	// What the tab holds is from the last one: load it again, or it shows the
-	// old match's values and Save would write them into this match's section.
-	if (ResolveOwnerPawn() != LastOwnerPawn) {
-		LastOwnerPawn = ResolveOwnerPawn();
-		bLastAdminState = false;
-		bLoadSucceeded = false;
-		bPendingAdminLogin = false;
-		NextRefreshRequestTime = 0; // the level clock started over
-	}
-
-	// Which ini section this match's weapon settings come from.
-	if (ResolveOwnerBBPlayer() != none && ResolveOwnerBBPlayer().IGPlus_WeaponSettingsName != "")
-		Lbl_Header.SetText(HeaderText@"-"@ResolveOwnerBBPlayer().IGPlus_WeaponSettingsName);
-	else if (ResolveOwnerBBSpectator() != none && ResolveOwnerBBSpectator().IGPlus_WeaponSettingsName != "")
-		Lbl_Header.SetText(HeaderText@"-"@ResolveOwnerBBSpectator().IGPlus_WeaponSettingsName);
-	else
-		Lbl_Header.SetText(HeaderText);
-
-	if (bPendingAdminLogin && GetNowTimeSeconds() > LoginPendingUntilTime)
-		bPendingAdminLogin = false;
-
-	if (bPendingAdminLogin || AreWeaponSettingsLoaded() == false)
-		RequestWeaponSettings();
-
-	bAdmin = HasServerAdminAccess();
-	if (bAdmin)
-		bPendingAdminLogin = false;
-	if (bLastAdminState != bAdmin) {
-		bLastAdminState = bAdmin;
-		bLoadSucceeded = false;
-	}
-
-	if (bAdmin && AreWeaponSettingsLoaded() && bLoadSucceeded == false)
-		LoadWeaponSettings();
-
-	UpdateStatusText();
-	UpdateAuthButton();
-	UpdateTogglePasswordButton();
-	if (Btn_DeletePassword != none && Cmb_AdminPassword != none)
-		Btn_DeletePassword.bDisabled = (class'StringUtils'.static.Trim(Cmb_AdminPassword.GetValue()) == "");
-
-	WndWidth = WinWidth - 2*PaddingX;
-	ConfigureResponsiveWeaponControls(C, WndWidth);
-	Top = PaddingY;
-	bShowSettings = bAdmin && AreWeaponSettingsLoaded();
 	// NextIG, NextSA and NextSDOM use a handful of these settings. Show those
 	// only: the rewind and hitbox ones, and the mode's own weapon. Save writes
 	// what was changed, so a hidden setting keeps its value.
@@ -1432,13 +1249,6 @@ function BeforePaint(Canvas C, float X, float Y) {
 	bShowSniper = bShowSettings && (Mode == 0 || Mode == 2);
 	bShowRifle = bShowSettings && (Mode == 0 || Mode == 1 || Mode == 3); // the instagib rifle: reduced hitbox (its select and down have no setting in NextIG)
 	bShowBeam = bShowSettings && (Mode == 0 || Mode == 3); // NextSDOM's beam: damage and momentum, no select or down
-
-	LayoutControl(Lbl_Header, true, WndWidth, Top);
-	LayoutControl(Lbl_Status, true, WndWidth, Top);
-	LayoutControl(Lbl_MoreInformation, bAdmin, WndWidth, Top);
-	LayoutControl(Btn_AdminAuth, true, WndWidth, Top);
-	LayoutControl(Lbl_Login, !bAdmin, WndWidth, Top);
-	LayoutPasswordControls(C, !bAdmin, WndWidth, Top);
 
 	LayoutControl(Lbl_EnhancedSplash, bShowOther, WndWidth, Top);
 	LayoutControl(Chk_bEnableEnhancedSplashBio, bShowOther, WndWidth, Top);
@@ -1622,61 +1432,21 @@ function BeforePaint(Canvas C, float X, float Y) {
 	LayoutControl(Edit_TranslocatorDownTime, bShowOther, WndWidth, Top);
 	LayoutControl(Edit_TranslocatorHealth, bShowOther, WndWidth, Top);
 	LayoutControl(Chk_TranslocatorCompensatePing, bShowOther, WndWidth, Top);
-
-	DesiredHeight = Top + PaddingY;
 }
 
 function Notify(UWindowDialogControl C, byte E) {
 	super.Notify(C, E);
+
 	if (E == DE_Change && (C == Chk_bEnablePingCompensation || C == Chk_SniperUseReducedHitbox
 			|| C == Chk_ShockBeamUseReducedHitbox || C == Chk_EnforcerUseReducedHitbox))
 		ApplyWeaponLocks();
-	if (E == DE_Click && C == Btn_AdminAuth) {
-		if (HasServerAdminAccess())
-			AdminLogoutFromUI();
-		else
-			AdminLoginFromUI();
-	} else if (E == DE_Click && C == Btn_DeletePassword) {
-		DeletePasswordFromUI();
-	} else if (E == DE_Click && C == Btn_TogglePasswordVisibility) {
-		if (Cmb_AdminPassword != none) {
-			Cmb_AdminPassword.ToggleMaskInput();
-			UpdateTogglePasswordButton();
-		}
-	}
-}
-
-function Load() {
-	bLastAdminState = HasServerAdminAccess();
-	bLoadSucceeded = false;
-	bPendingAdminLogin = false;
-	ResetLocalWeaponSettingsCache();
-	RequestWeaponSettings(true);
-	PopulatePasswordHistory();
-	UpdateStatusText();
-	UpdateAuthButton();
-}
-
-function Save() {
-	if (HasServerAdminAccess() == false) {
-		bPendingAdminLogin = false;
-		SetStatusText(StatusLoginText);
-		return;
-	}
-	if (AreWeaponSettingsLoaded() == false) {
-		ResetLocalWeaponSettingsCache();
-		RequestWeaponSettings(true);
-		return;
-	}
-	SaveWeaponSettings();
-	bPendingAdminLogin = false;
-	SetStatusText(StatusAdminText);
 }
 
 defaultproperties
 {
 	HeaderText="Weapon Settings"
 	StatusLoadingText="Loading weapon settings..."
+	SetCommand="IGPlusWeaponSet"
 
 	EnhancedSplashText="Enhanced Splash"
 	bEnableEnhancedSplashBioText="Enable Enhanced Splash Bio"

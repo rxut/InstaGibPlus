@@ -206,120 +206,52 @@ var localized string bEnableHitboxDebugModeText;
 var localized string bEnableHitboxDebugModeHelp;
 
 function ServerSettings FindServerSettingsObject() {
-	local bbPlayer P;
-	local bbCHSpectator S;
-
-	P = ResolveOwnerBBPlayer();
-	if (P != none)
-		return P.IGPlus_GetServerSettingsObject();
-
-	S = ResolveOwnerBBSpectator();
-	if (S != none)
-		return S.IGPlus_GetServerSettingsObject();
-
+	if (ResolveOwnerBBPlayer() != none)
+		return ResolveOwnerBBPlayer().IGPlus_GetServerSettingsObject();
+	if (ResolveOwnerBBSpectator() != none)
+		return ResolveOwnerBBSpectator().IGPlus_GetServerSettingsObject();
 	return none;
 }
 
-function ResetLocalServerSettingsCache() {
-	local bbPlayer P;
-	local bbCHSpectator S;
-
-	P = ResolveOwnerBBPlayer();
-	if (P != none) {
-		P.IGPlus_ServerSettingsInit();
-		return;
-	}
-
-	S = ResolveOwnerBBSpectator();
-	if (S != none)
-		S.IGPlus_ServerSettingsInit();
+function string GetSettingsName() {
+	if (ResolveOwnerBBPlayer() != none)
+		return ResolveOwnerBBPlayer().IGPlus_ServerSettingsName;
+	if (ResolveOwnerBBSpectator() != none)
+		return ResolveOwnerBBSpectator().IGPlus_ServerSettingsName;
+	return "";
 }
 
-function bool AreServerSettingsLoaded() {
-	local bbPlayer P;
-	local bbCHSpectator S;
+function ResetSettingsCache() {
+	if (ResolveOwnerBBPlayer() != none)
+		ResolveOwnerBBPlayer().IGPlus_ServerSettingsInit();
+	else if (ResolveOwnerBBSpectator() != none)
+		ResolveOwnerBBSpectator().IGPlus_ServerSettingsInit();
+}
 
-	P = ResolveOwnerBBPlayer();
-	if (P != none)
-		return P.IGPlus_ServerSettingsMenuLoaded;
-
-	S = ResolveOwnerBBSpectator();
-	if (S != none)
-		return S.IGPlus_ServerSettingsMenuLoaded;
-
+function bool AreSettingsLoaded() {
+	if (ResolveOwnerBBPlayer() != none)
+		return ResolveOwnerBBPlayer().IGPlus_ServerSettingsMenuLoaded;
+	if (ResolveOwnerBBSpectator() != none)
+		return ResolveOwnerBBSpectator().IGPlus_ServerSettingsMenuLoaded;
 	return false;
 }
 
 function bool HasServerAdminAccess() {
-	local bbPlayer P;
-	local bbCHSpectator S;
-
-	P = ResolveOwnerBBPlayer();
-	if (P != none)
-		return P.IGPlus_ServerSettingsMenuCanEdit;
-
-	S = ResolveOwnerBBSpectator();
-	if (S != none)
-		return S.IGPlus_ServerSettingsMenuCanEdit;
-
+	if (ResolveOwnerBBPlayer() != none)
+		return ResolveOwnerBBPlayer().IGPlus_ServerSettingsMenuCanEdit;
+	if (ResolveOwnerBBSpectator() != none)
+		return ResolveOwnerBBSpectator().IGPlus_ServerSettingsMenuCanEdit;
 	return false;
 }
 
-function RequestServerSettings(optional bool bForce) {
-	local bbPlayer P;
-	local bbCHSpectator S;
-	local float NowTime;
-
-	NowTime = GetNowTimeSeconds();
-	if (bForce == false && NowTime < NextRefreshRequestTime)
-		return;
-
-	P = ResolveOwnerBBPlayer();
-	if (P != none) {
-		P.IGPlus_ServerRequestSettings();
-		NextRefreshRequestTime = NowTime + 1.0;
-		return;
-	}
-
-	S = ResolveOwnerBBSpectator();
-	if (S != none) {
-		S.IGPlus_ServerRequestSettings();
-		NextRefreshRequestTime = NowTime + 1.0;
-	}
-}
-
-function UpdateStatusText() {
-	if (HasServerAdminAccess() == false) {
-		if (bPendingAdminLogin && GetNowTimeSeconds() <= LoginPendingUntilTime)
-			SetStatusText(StatusLoginPendingText);
-		else
-			SetStatusText(StatusLoginText);
-	} else if (AreServerSettingsLoaded() == false)
-		SetStatusText(StatusLoadingText);
+function bool SendSettingsRequest() {
+	if (ResolveOwnerBBPlayer() != none)
+		ResolveOwnerBBPlayer().IGPlus_ServerRequestSettings();
+	else if (ResolveOwnerBBSpectator() != none)
+		ResolveOwnerBBSpectator().IGPlus_ServerRequestSettings();
 	else
-		SetStatusText(StatusAdminText);
-}
-
-function SendServerSetting(string Key, string Value) {
-	SendMutateCommand("IGPlusServerSet "$Key$" "$Value);
-}
-
-function bool AreServerSettingValuesEqual(string ValueA, string ValueB) {
-	return Caps(class'StringUtils'.static.Trim(ValueA)) == Caps(class'StringUtils'.static.Trim(ValueB));
-}
-
-function SaveServerSettingIfChanged(ServerSettings S, string Key, string Value) {
-	local string CurrentValue;
-
-	if (S != none)
-		CurrentValue = S.GetPropertyText(Key);
-
-	if (S == none || AreServerSettingValuesEqual(CurrentValue, Value) == false) {
-		// Only changed values are sent: the server answers each one with a message.
-		SendServerSetting(Key, Value);
-		if (S != none)
-			S.SetPropertyText(Key, Value);
-	}
+		return false;
+	return true;
 }
 
 function string JitterBoundingModeIndexToValue(int Index) {
@@ -357,7 +289,7 @@ function string ShowDamageNumberModeIndexToValue(int Index) {
 // (ApplyServerLocks): its key is left alone.
 function SaveBoxIfOpen(ServerSettings S, string Key, UWindowCheckbox Chk) {
 	if (Chk.bDisabled == false)
-		SaveServerSettingIfChanged(S, Key, BoolToString(Chk.bChecked));
+		SaveSettingIfChanged(S, Key, BoolToString(Chk.bChecked));
 }
 
 // Input Replication turns off what is built on the normal move path
@@ -381,111 +313,74 @@ function ApplyServerLocks() {
 	IGPlus_Checkbox(Chk_bEnableTickInterpolation).SetLock(bIR, false, S.bEnableTickInterpolation, bEnableTickInterpolationHelp, InputReplicationOffHelp);
 }
 
-function SaveServerSettings() {
+function SaveSettings() {
 	local ServerSettings S;
 
 	S = FindServerSettingsObject();
 
-	SaveServerSettingIfChanged(S, "bAutoPause", BoolToString(Chk_bAutoPause.bChecked));
-	SaveServerSettingIfChanged(S, "PauseTotalTime", Edit_PauseTotalTime.GetValue());
-	SaveServerSettingIfChanged(S, "PauseTime", Edit_PauseTime.GetValue());
-	SaveServerSettingIfChanged(S, "bForceDemo", BoolToString(Chk_bForceDemo.bChecked));
-	SaveServerSettingIfChanged(S, "bAutoDebugData", BoolToString(Chk_bAutoDebugData.bChecked));
-	SaveServerSettingIfChanged(S, "bRestrictTrading", BoolToString(Chk_bRestrictTrading.bChecked));
-	SaveServerSettingIfChanged(S, "MaxTradeTimeMargin", Edit_MaxTradeTimeMargin.GetValue());
-	SaveServerSettingIfChanged(S, "TradePingMargin", Edit_TradePingMargin.GetValue());
-	SaveServerSettingIfChanged(S, "bEnableAllWeaponTrades", BoolToString(Chk_bEnableAllWeaponTrades.bChecked));
-	SaveServerSettingIfChanged(S, "KillCamDelay", Edit_KillCamDelay.GetValue());
-	SaveServerSettingIfChanged(S, "KillCamDuration", Edit_KillCamDuration.GetValue());
-	SaveServerSettingIfChanged(S, "BrightskinMode", string(Cmb_BrightskinMode.GetSelectedIndex()));
-	SaveServerSettingIfChanged(S, "PlayerScale", Edit_PlayerScale.GetValue());
-	SaveServerSettingIfChanged(S, "bAlwaysRenderFlagCarrier", BoolToString(Chk_bAlwaysRenderFlagCarrier.bChecked));
-	SaveServerSettingIfChanged(S, "bAlwaysRenderDroppedFlags", BoolToString(Chk_bAlwaysRenderDroppedFlags.bChecked));
-	SaveServerSettingIfChanged(S, "HitFeedbackMode", HitFeedbackModeIndexToValue(Cmb_HitFeedbackMode.GetSelectedIndex()));
-	SaveServerSettingIfChanged(S, "ShowDamageNumberMode", ShowDamageNumberModeIndexToValue(Cmb_ShowDamageNumberMode.GetSelectedIndex()));
-	SaveServerSettingIfChanged(S, "bEnablePingCompensatedSpawn", BoolToString(Chk_bEnablePingCompensatedSpawn.bChecked));
+	SaveSettingIfChanged(S, "bAutoPause", BoolToString(Chk_bAutoPause.bChecked));
+	SaveSettingIfChanged(S, "PauseTotalTime", Edit_PauseTotalTime.GetValue());
+	SaveSettingIfChanged(S, "PauseTime", Edit_PauseTime.GetValue());
+	SaveSettingIfChanged(S, "bForceDemo", BoolToString(Chk_bForceDemo.bChecked));
+	SaveSettingIfChanged(S, "bAutoDebugData", BoolToString(Chk_bAutoDebugData.bChecked));
+	SaveSettingIfChanged(S, "bRestrictTrading", BoolToString(Chk_bRestrictTrading.bChecked));
+	SaveSettingIfChanged(S, "MaxTradeTimeMargin", Edit_MaxTradeTimeMargin.GetValue());
+	SaveSettingIfChanged(S, "TradePingMargin", Edit_TradePingMargin.GetValue());
+	SaveSettingIfChanged(S, "bEnableAllWeaponTrades", BoolToString(Chk_bEnableAllWeaponTrades.bChecked));
+	SaveSettingIfChanged(S, "KillCamDelay", Edit_KillCamDelay.GetValue());
+	SaveSettingIfChanged(S, "KillCamDuration", Edit_KillCamDuration.GetValue());
+	SaveSettingIfChanged(S, "BrightskinMode", string(Cmb_BrightskinMode.GetSelectedIndex()));
+	SaveSettingIfChanged(S, "PlayerScale", Edit_PlayerScale.GetValue());
+	SaveSettingIfChanged(S, "bAlwaysRenderFlagCarrier", BoolToString(Chk_bAlwaysRenderFlagCarrier.bChecked));
+	SaveSettingIfChanged(S, "bAlwaysRenderDroppedFlags", BoolToString(Chk_bAlwaysRenderDroppedFlags.bChecked));
+	SaveSettingIfChanged(S, "HitFeedbackMode", HitFeedbackModeIndexToValue(Cmb_HitFeedbackMode.GetSelectedIndex()));
+	SaveSettingIfChanged(S, "ShowDamageNumberMode", ShowDamageNumberModeIndexToValue(Cmb_ShowDamageNumberMode.GetSelectedIndex()));
+	SaveSettingIfChanged(S, "bEnablePingCompensatedSpawn", BoolToString(Chk_bEnablePingCompensatedSpawn.bChecked));
 
-	SaveServerSettingIfChanged(S, "bWarmup", BoolToString(Chk_bWarmup.bChecked));
-	SaveServerSettingIfChanged(S, "bCoaches", BoolToString(Chk_bCoaches.bChecked));
-	SaveServerSettingIfChanged(S, "Timeouts", Edit_Timeouts.GetValue());
-	SaveServerSettingIfChanged(S, "bFastTeams", BoolToString(Chk_bFastTeams.bChecked));
-	SaveServerSettingIfChanged(S, "bUseClickboard", BoolToString(Chk_bUseClickboard.bChecked));
-	SaveServerSettingIfChanged(S, "bAdvancedTeamSay", BoolToString(Chk_bAdvancedTeamSay.bChecked));
-	SaveServerSettingIfChanged(S, "bAllowMultiWeapon", BoolToString(Chk_bAllowMultiWeapon.bChecked));
-	SaveServerSettingIfChanged(S, "bDelayedPickupSpawn", BoolToString(Chk_bDelayedPickupSpawn.bChecked));
-	SaveServerSettingIfChanged(S, "bUseFastWeaponSwitch", BoolToString(Chk_bUseFastWeaponSwitch.bChecked));
+	SaveSettingIfChanged(S, "bWarmup", BoolToString(Chk_bWarmup.bChecked));
+	SaveSettingIfChanged(S, "bCoaches", BoolToString(Chk_bCoaches.bChecked));
+	SaveSettingIfChanged(S, "Timeouts", Edit_Timeouts.GetValue());
+	SaveSettingIfChanged(S, "bFastTeams", BoolToString(Chk_bFastTeams.bChecked));
+	SaveSettingIfChanged(S, "bUseClickboard", BoolToString(Chk_bUseClickboard.bChecked));
+	SaveSettingIfChanged(S, "bAdvancedTeamSay", BoolToString(Chk_bAdvancedTeamSay.bChecked));
+	SaveSettingIfChanged(S, "bAllowMultiWeapon", BoolToString(Chk_bAllowMultiWeapon.bChecked));
+	SaveSettingIfChanged(S, "bDelayedPickupSpawn", BoolToString(Chk_bDelayedPickupSpawn.bChecked));
+	SaveSettingIfChanged(S, "bUseFastWeaponSwitch", BoolToString(Chk_bUseFastWeaponSwitch.bChecked));
 	SaveBoxIfOpen(S, "bEnablePredictedSwitching", Chk_bEnablePredictedSwitching);
 	SaveBoxIfOpen(S, "bEnablePredictedTranslocation", Chk_bEnablePredictedTranslocation);
 	SaveBoxIfOpen(S, "bEnablePredictedSelfKnockback", Chk_bEnablePredictedSelfKnockback);
 	SaveBoxIfOpen(S, "bEnablePushSafeAim", Chk_bEnablePushSafeAim);
 	SaveBoxIfOpen(S, "bEnableDeterministicTranslocator", Chk_bEnableDeterministicTranslocator);
-	SaveServerSettingIfChanged(S, "bEnablePredictedDiscBoost", BoolToString(Chk_bEnablePredictedDiscBoost.bChecked));
-	SaveServerSettingIfChanged(S, "bTellSpectators", BoolToString(Chk_bTellSpectators.bChecked));
+	SaveSettingIfChanged(S, "bEnablePredictedDiscBoost", BoolToString(Chk_bEnablePredictedDiscBoost.bChecked));
+	SaveSettingIfChanged(S, "bTellSpectators", BoolToString(Chk_bTellSpectators.bChecked));
 
-	SaveServerSettingIfChanged(S, "bJumpingPreservesMomentum", BoolToString(Chk_bJumpingPreservesMomentum.bChecked));
-	SaveServerSettingIfChanged(S, "bOldLandingMomentum", BoolToString(Chk_bOldLandingMomentum.bChecked));
-	SaveServerSettingIfChanged(S, "bEnableSingleButtonDodge", BoolToString(Chk_bEnableSingleButtonDodge.bChecked));
-	SaveServerSettingIfChanged(S, "bUseFlipAnimation", BoolToString(Chk_bUseFlipAnimation.bChecked));
-	SaveServerSettingIfChanged(S, "bEnableWallDodging", BoolToString(Chk_bEnableWallDodging.bChecked));
-	SaveServerSettingIfChanged(S, "bDodgePreserveZMomentum", BoolToString(Chk_bDodgePreserveZMomentum.bChecked));
-	SaveServerSettingIfChanged(S, "MaxMultiDodges", Edit_MaxMultiDodges.GetValue());
+	SaveSettingIfChanged(S, "bJumpingPreservesMomentum", BoolToString(Chk_bJumpingPreservesMomentum.bChecked));
+	SaveSettingIfChanged(S, "bOldLandingMomentum", BoolToString(Chk_bOldLandingMomentum.bChecked));
+	SaveSettingIfChanged(S, "bEnableSingleButtonDodge", BoolToString(Chk_bEnableSingleButtonDodge.bChecked));
+	SaveSettingIfChanged(S, "bUseFlipAnimation", BoolToString(Chk_bUseFlipAnimation.bChecked));
+	SaveSettingIfChanged(S, "bEnableWallDodging", BoolToString(Chk_bEnableWallDodging.bChecked));
+	SaveSettingIfChanged(S, "bDodgePreserveZMomentum", BoolToString(Chk_bDodgePreserveZMomentum.bChecked));
+	SaveSettingIfChanged(S, "MaxMultiDodges", Edit_MaxMultiDodges.GetValue());
 
-	SaveServerSettingIfChanged(S, "MaxHitError", Edit_MaxHitError.GetValue());
-	SaveServerSettingIfChanged(S, "FireTimeout", Edit_FireTimeout.GetValue());
-	SaveServerSettingIfChanged(S, "MinNetUpdateRate", Edit_MinNetUpdateRate.GetValue());
-	SaveServerSettingIfChanged(S, "MaxNetUpdateRate", Edit_MaxNetUpdateRate.GetValue());
-	SaveServerSettingIfChanged(S, "bPlayersAlwaysRelevant", BoolToString(Chk_bPlayersAlwaysRelevant.bChecked));
-	SaveServerSettingIfChanged(S, "JitterBoundingMode", JitterBoundingModeIndexToValue(Cmb_JitterBoundingMode.GetSelectedIndex()));
-	SaveServerSettingIfChanged(S, "MaxJitterTime", Edit_MaxJitterTime.GetValue());
-	SaveServerSettingIfChanged(S, "bEnableInputReplication", BoolToString(Chk_bEnableInputReplication.bChecked));
-	SaveServerSettingIfChanged(S, "bEnableWarpFix", BoolToString(Chk_bEnableWarpFix.bChecked));
-	SaveServerSettingIfChanged(S, "WarpFixDelay", Edit_WarpFixDelay.GetValue());
+	SaveSettingIfChanged(S, "MaxHitError", Edit_MaxHitError.GetValue());
+	SaveSettingIfChanged(S, "FireTimeout", Edit_FireTimeout.GetValue());
+	SaveSettingIfChanged(S, "MinNetUpdateRate", Edit_MinNetUpdateRate.GetValue());
+	SaveSettingIfChanged(S, "MaxNetUpdateRate", Edit_MaxNetUpdateRate.GetValue());
+	SaveSettingIfChanged(S, "bPlayersAlwaysRelevant", BoolToString(Chk_bPlayersAlwaysRelevant.bChecked));
+	SaveSettingIfChanged(S, "JitterBoundingMode", JitterBoundingModeIndexToValue(Cmb_JitterBoundingMode.GetSelectedIndex()));
+	SaveSettingIfChanged(S, "MaxJitterTime", Edit_MaxJitterTime.GetValue());
+	SaveSettingIfChanged(S, "bEnableInputReplication", BoolToString(Chk_bEnableInputReplication.bChecked));
+	SaveSettingIfChanged(S, "bEnableWarpFix", BoolToString(Chk_bEnableWarpFix.bChecked));
+	SaveSettingIfChanged(S, "WarpFixDelay", Edit_WarpFixDelay.GetValue());
 	SaveBoxIfOpen(S, "bEnableAdaptiveBuffering", Chk_bEnableAdaptiveBuffering);
-	SaveServerSettingIfChanged(S, "AdaptiveBufferingMax", Edit_AdaptiveBufferingMax.GetValue());
+	SaveSettingIfChanged(S, "AdaptiveBufferingMax", Edit_AdaptiveBufferingMax.GetValue());
 	SaveBoxIfOpen(S, "bEnableTickInterpolation", Chk_bEnableTickInterpolation);
 
-	SaveServerSettingIfChanged(S, "MinClientRate", Edit_MinClientRate.GetValue());
-	SaveServerSettingIfChanged(S, "MaxClientRate", Edit_MaxClientRate.GetValue());
+	SaveSettingIfChanged(S, "MinClientRate", Edit_MinClientRate.GetValue());
+	SaveSettingIfChanged(S, "MaxClientRate", Edit_MaxClientRate.GetValue());
 
-	SaveServerSettingIfChanged(S, "ShowTouchedPackage", BoolToString(Chk_ShowTouchedPackage.bChecked));
-	SaveServerSettingIfChanged(S, "bEnableHitboxDebugMode", BoolToString(Chk_bEnableHitboxDebugMode.bChecked));
-}
-
-function AdminLoginFromUI() {
-	local string Password;
-	local PlayerPawn P;
-
-	P = ResolveOwnerPawn();
-	if (P == none)
-		return;
-
-	Password = class'StringUtils'.static.Trim(Cmb_AdminPassword.GetValue());
-	if (Password == "") {
-		SetStatusText(LoginRequiredText);
-		return;
-	}
-
-	SavePasswordHistory(Password);
-	P.AdminLogin(Password);
-	bLoadSucceeded = false;
-	bPendingAdminLogin = true;
-	LoginPendingUntilTime = GetNowTimeSeconds() + 6.0;
-	ResetLocalServerSettingsCache();
-	RequestServerSettings(true);
-}
-
-function AdminLogoutFromUI() {
-	local PlayerPawn P;
-
-	P = ResolveOwnerPawn();
-	if (P == none)
-		return;
-
-	P.AdminLogout();
-	bLoadSucceeded = false;
-	bPendingAdminLogin = false;
-	ResetLocalServerSettingsCache();
-	RequestServerSettings(true);
+	SaveSettingIfChanged(S, "ShowTouchedPackage", BoolToString(Chk_ShowTouchedPackage.bChecked));
+	SaveSettingIfChanged(S, "bEnableHitboxDebugMode", BoolToString(Chk_bEnableHitboxDebugMode.bChecked));
 }
 
 function ConfigureFixedWidthCombo(IGPlus_ComboBox Cmb, Canvas C, float ControlWidth, float PreferredWidth) {
@@ -501,7 +396,7 @@ function ConfigureFixedWidthCombo(IGPlus_ComboBox Cmb, Canvas C, float ControlWi
 	Cmb.EditBoxWidth = PreferredWidth;
 }
 
-function ConfigureResponsiveServerControls(Canvas C, float ControlWidth) {
+function ConfigureSettingControls(Canvas C, float ControlWidth) {
 	ConfigureFixedWidthCombo(Cmb_BrightskinMode, C, ControlWidth, 180);
 	ConfigureFixedWidthCombo(Cmb_JitterBoundingMode, C, ControlWidth, 180);
 	ConfigureFixedWidthCombo(Cmb_HitFeedbackMode, C, ControlWidth, 180);
@@ -528,7 +423,7 @@ function ConfigureResponsiveServerControls(Canvas C, float ControlWidth) {
 	ConfigureFixedWidthEdit(Edit_MaxClientRate, C, ControlWidth, 80);
 }
 
-function LoadServerSettings() {
+function LoadSettings() {
 	local ServerSettings S;
 
 	S = FindServerSettingsObject();
@@ -603,35 +498,7 @@ function LoadServerSettings() {
 	bLoadSucceeded = true;
 }
 
-function Created() {
-	super.Created();
-
-	ControlOffset = PaddingY;
-
-	Lbl_Header = CreateLabel(HeaderText);
-	Lbl_Header.Align = TA_Center;
-	Lbl_Header.SetFont(F_Bold);
-
-	Lbl_Status = CreateLabel("");
-	Lbl_Status.Align = TA_Center;
-
-	Lbl_MoreInformation = CreateLabel(MoreInformationText);
-	Lbl_MoreInformation.Align = TA_Center;
-	Lbl_MoreInformation.SetFont(F_Bold);
-
-	Lbl_Login = CreateSeparator(LoginText);
-	Cmb_AdminPassword = CreatePasswordComboBox(AdminPasswordText, AdminPasswordHelp, true);
-	Cmb_AdminPassword.SetMaxLength(64);
-	Cmb_AdminPassword.SetNumericOnly(false);
-	Cmb_AdminPassword.EditBoxWidthFraction = 0.85;
-	Cmb_AdminPassword.EditBoxMinWidth = 70;
-	Cmb_AdminPassword.EditBoxMaxWidth = 65535;
-	Btn_TogglePasswordVisibility = CreateButton(TogglePasswordShowText, TogglePasswordShowHelp);
-	ControlOffset -= LineSpacing;
-	Btn_DeletePassword = CreateButton(DeletePasswordButtonText, DeletePasswordButtonHelp);
-	ControlOffset -= LineSpacing;
-	Btn_AdminAuth = CreateButton(LoginButtonText, LoginButtonHelp);
-
+function CreateSettingControls() {
 	Lbl_General = CreateSeparator(GeneralText);
 	Chk_bAutoPause = CreateCheckbox(bAutoPauseText, bAutoPauseHelp);
 	Edit_PauseTotalTime = CreateEdit(ECT_Integer, PauseTotalTimeText, PauseTotalTimeHelp, 6, 80);
@@ -713,75 +580,9 @@ function Created() {
 	Lbl_Debug = CreateSeparator(DebugText);
 	Chk_ShowTouchedPackage = CreateCheckbox(ShowTouchedPackageText, ShowTouchedPackageHelp);
 	Chk_bEnableHitboxDebugMode = CreateCheckbox(bEnableHitboxDebugModeText, bEnableHitboxDebugModeHelp);
-
-	ControlOffset += PaddingY - 4;
-
-	Load();
 }
 
-function BeforePaint(Canvas C, float X, float Y) {
-	local float WndWidth;
-	local float Top;
-	local bool bAdmin;
-	local bool bShowSettings;
-
-	super.BeforePaint(C, X, Y);
-
-	// A new match gives us a new player, and this window outlives the match.
-	// What the tab holds is from the last one: load it again, or it shows the
-	// old match's values and Save would write them into this match's section.
-	if (ResolveOwnerPawn() != LastOwnerPawn) {
-		LastOwnerPawn = ResolveOwnerPawn();
-		bLastAdminState = false;
-		bLoadSucceeded = false;
-		bPendingAdminLogin = false;
-		NextRefreshRequestTime = 0; // the level clock started over
-	}
-
-	// Which ini section this match's server settings come from.
-	if (ResolveOwnerBBPlayer() != none && ResolveOwnerBBPlayer().IGPlus_ServerSettingsName != "")
-		Lbl_Header.SetText(HeaderText@"-"@ResolveOwnerBBPlayer().IGPlus_ServerSettingsName);
-	else if (ResolveOwnerBBSpectator() != none && ResolveOwnerBBSpectator().IGPlus_ServerSettingsName != "")
-		Lbl_Header.SetText(HeaderText@"-"@ResolveOwnerBBSpectator().IGPlus_ServerSettingsName);
-	else
-		Lbl_Header.SetText(HeaderText);
-
-	if (bPendingAdminLogin && GetNowTimeSeconds() > LoginPendingUntilTime)
-		bPendingAdminLogin = false;
-
-	if (bPendingAdminLogin || AreServerSettingsLoaded() == false)
-		RequestServerSettings();
-
-	bAdmin = HasServerAdminAccess();
-	if (bAdmin)
-		bPendingAdminLogin = false;
-	if (bLastAdminState != bAdmin) {
-		bLastAdminState = bAdmin;
-		bLoadSucceeded = false;
-	}
-
-	if (bAdmin && AreServerSettingsLoaded() && bLoadSucceeded == false)
-		LoadServerSettings();
-
-	UpdateStatusText();
-	UpdateAuthButton();
-	UpdateTogglePasswordButton();
-	if (Btn_DeletePassword != none && Cmb_AdminPassword != none)
-		Btn_DeletePassword.bDisabled = (class'StringUtils'.static.Trim(Cmb_AdminPassword.GetValue()) == "");
-
-	WndWidth = WinWidth - 2*PaddingX;
-	ConfigureResponsiveServerControls(C, WndWidth);
-	Top = PaddingY;
-	bShowSettings = bAdmin && AreServerSettingsLoaded();
-
-	LayoutControl(Lbl_Header, true, WndWidth, Top);
-	LayoutControl(Lbl_Status, true, WndWidth, Top);
-	LayoutControl(Lbl_MoreInformation, bAdmin, WndWidth, Top);
-	LayoutControl(Btn_AdminAuth, true, WndWidth, Top);
-
-	LayoutControl(Lbl_Login, !bAdmin, WndWidth, Top);
-	LayoutPasswordControls(C, !bAdmin, WndWidth, Top);
-
+function LayoutSettingControls(bool bShowSettings, float WndWidth, out float Top) {
 	LayoutControl(Lbl_General, bShowSettings, WndWidth, Top);
 	LayoutControl(Chk_bAutoPause, bShowSettings, WndWidth, Top);
 	LayoutControl(Edit_PauseTotalTime, bShowSettings, WndWidth, Top);
@@ -851,8 +652,6 @@ function BeforePaint(Canvas C, float X, float Y) {
 	LayoutControl(Lbl_Debug, bShowSettings, WndWidth, Top);
 	LayoutControl(Chk_ShowTouchedPackage, bShowSettings, WndWidth, Top);
 	LayoutControl(Chk_bEnableHitboxDebugMode, bShowSettings, WndWidth, Top);
-
-	DesiredHeight = Top + PaddingY;
 }
 
 function Notify(UWindowDialogControl C, byte E) {
@@ -860,54 +659,13 @@ function Notify(UWindowDialogControl C, byte E) {
 
 	if (E == DE_Change && C == Chk_bEnableInputReplication)
 		ApplyServerLocks();
-	if (E == DE_Click && C == Btn_AdminAuth) {
-		if (HasServerAdminAccess())
-			AdminLogoutFromUI();
-		else
-			AdminLoginFromUI();
-	} else if (E == DE_Click && C == Btn_DeletePassword) {
-		DeletePasswordFromUI();
-	} else if (E == DE_Click && C == Btn_TogglePasswordVisibility) {
-		if (Cmb_AdminPassword != none) {
-			Cmb_AdminPassword.ToggleMaskInput();
-			UpdateTogglePasswordButton();
-		}
-	}
-}
-
-function Load() {
-	bLastAdminState = HasServerAdminAccess();
-	bLoadSucceeded = false;
-	bPendingAdminLogin = false;
-	ResetLocalServerSettingsCache();
-	RequestServerSettings(true);
-	PopulatePasswordHistory();
-	UpdateStatusText();
-	UpdateAuthButton();
-}
-
-function Save() {
-	if (HasServerAdminAccess() == false) {
-		bPendingAdminLogin = false;
-		SetStatusText(StatusLoginText);
-		return;
-	}
-
-	if (AreServerSettingsLoaded() == false) {
-		ResetLocalServerSettingsCache();
-		RequestServerSettings(true);
-		return;
-	}
-
-	SaveServerSettings();
-	bPendingAdminLogin = false;
-	SetStatusText(StatusAdminText);
 }
 
 defaultproperties
 {
 	HeaderText="Server Settings"
 	StatusLoadingText="Loading server settings..."
+	SetCommand="IGPlusServerSet"
 
 	GeneralText="General"
 	bAutoPauseText="Enable Auto Pause"

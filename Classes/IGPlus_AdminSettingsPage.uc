@@ -43,10 +43,33 @@ var PlayerPawn LastOwnerPawn; // whose match the tab's values are from
 var bool bPendingAdminLogin;
 var float LoginPendingUntilTime;
 var float NextRefreshRequestTime;
+var string SetCommand; // the mutate command that changes one setting
+
+// What a page adds: how it reaches its own settings, and its controls.
+function string GetSettingsName() {
+	return "";
+}
 
 function bool HasServerAdminAccess() {
 	return false;
 }
+
+function bool AreSettingsLoaded() {
+	return false;
+}
+
+function ResetSettingsCache();
+
+// False: our pawn is not an IG+ player or spectator, there is nobody to ask.
+function bool SendSettingsRequest() {
+	return false;
+}
+
+function LoadSettings();
+function SaveSettings();
+function CreateSettingControls();
+function ConfigureSettingControls(Canvas C, float ControlWidth);
+function LayoutSettingControls(bool bShowSettings, float WndWidth, out float Top);
 
 function PlayerPawn ResolveOwnerPawn() {
 	return GetPlayerOwner();
@@ -70,8 +93,31 @@ function float GetNowTimeSeconds() {
 	return L.TimeSeconds;
 }
 
+function RequestSettings(optional bool bForce) {
+	local float NowTime;
+
+	NowTime = GetNowTimeSeconds();
+	if (bForce == false && NowTime < NextRefreshRequestTime)
+		return;
+
+	if (SendSettingsRequest())
+		NextRefreshRequestTime = NowTime + 1.0;
+}
+
 function SetStatusText(string Text) {
 	Lbl_Status.SetText(Text);
+}
+
+function UpdateStatusText() {
+	if (HasServerAdminAccess() == false) {
+		if (bPendingAdminLogin && GetNowTimeSeconds() <= LoginPendingUntilTime)
+			SetStatusText(StatusLoginPendingText);
+		else
+			SetStatusText(StatusLoginText);
+	} else if (AreSettingsLoaded() == false)
+		SetStatusText(StatusLoadingText);
+	else
+		SetStatusText(StatusAdminText);
 }
 
 function UpdateAuthButton() {
@@ -116,6 +162,21 @@ function SendMutateCommand(string Cmd) {
 		return;
 
 	P.Mutate(Cmd);
+}
+
+// Only changed values are sent: the server answers each one with a message.
+function SaveSettingIfChanged(Object S, string Key, string Value) {
+	local string CurrentValue;
+
+	if (S != none) {
+		CurrentValue = S.GetPropertyText(Key);
+		if (Caps(class'StringUtils'.static.Trim(CurrentValue)) == Caps(class'StringUtils'.static.Trim(Value)))
+			return;
+	}
+
+	SendMutateCommand(SetCommand$" "$Key$" "$Value);
+	if (S != none)
+		S.SetPropertyText(Key, Value);
 }
 
 function PopulatePasswordHistory() {
@@ -218,6 +279,43 @@ function DeletePasswordFromUI() {
 
 	Password = class'StringUtils'.static.Trim(Cmb_AdminPassword.GetValue());
 	DeletePasswordFromHistory(Password);
+}
+
+function AdminLoginFromUI() {
+	local string Password;
+	local PlayerPawn P;
+
+	P = ResolveOwnerPawn();
+	if (P == none)
+		return;
+
+	Password = class'StringUtils'.static.Trim(Cmb_AdminPassword.GetValue());
+	if (Password == "") {
+		SetStatusText(LoginRequiredText);
+		return;
+	}
+
+	SavePasswordHistory(Password);
+	P.AdminLogin(Password);
+	bLoadSucceeded = false;
+	bPendingAdminLogin = true;
+	LoginPendingUntilTime = GetNowTimeSeconds() + 6.0;
+	ResetSettingsCache();
+	RequestSettings(true);
+}
+
+function AdminLogoutFromUI() {
+	local PlayerPawn P;
+
+	P = ResolveOwnerPawn();
+	if (P == none)
+		return;
+
+	P.AdminLogout();
+	bLoadSucceeded = false;
+	bPendingAdminLogin = false;
+	ResetSettingsCache();
+	RequestSettings(true);
 }
 
 function IGPlus_PasswordComboBox CreatePasswordComboBox(
@@ -357,6 +455,157 @@ function ConfigureFixedWidthEdit(IGPlus_EditControl Edit, Canvas C, float Contro
 	Edit.EditBoxMinWidth = PreferredWidth;
 	Edit.EditBoxMaxWidth = PreferredWidth;
 	Edit.EditBoxWidth = PreferredWidth;
+}
+
+function Created() {
+	super.Created();
+
+	ControlOffset = PaddingY;
+
+	Lbl_Header = CreateLabel(HeaderText);
+	Lbl_Header.Align = TA_Center;
+	Lbl_Header.SetFont(F_Bold);
+
+	Lbl_Status = CreateLabel("");
+	Lbl_Status.Align = TA_Center;
+
+	Lbl_MoreInformation = CreateLabel(MoreInformationText);
+	Lbl_MoreInformation.Align = TA_Center;
+	Lbl_MoreInformation.SetFont(F_Bold);
+
+	Lbl_Login = CreateSeparator(LoginText);
+	Cmb_AdminPassword = CreatePasswordComboBox(AdminPasswordText, AdminPasswordHelp, true);
+	Cmb_AdminPassword.SetMaxLength(64);
+	Cmb_AdminPassword.SetNumericOnly(false);
+	Cmb_AdminPassword.EditBoxWidthFraction = 0.85;
+	Cmb_AdminPassword.EditBoxMinWidth = 70;
+	Cmb_AdminPassword.EditBoxMaxWidth = 65535;
+	Btn_TogglePasswordVisibility = CreateButton(TogglePasswordShowText, TogglePasswordShowHelp);
+	ControlOffset -= LineSpacing;
+	Btn_DeletePassword = CreateButton(DeletePasswordButtonText, DeletePasswordButtonHelp);
+	ControlOffset -= LineSpacing;
+	Btn_AdminAuth = CreateButton(LoginButtonText, LoginButtonHelp);
+
+	CreateSettingControls();
+
+	ControlOffset += PaddingY - 4;
+
+	Load();
+}
+
+function BeforePaint(Canvas C, float X, float Y) {
+	local float WndWidth;
+	local float Top;
+	local bool bAdmin;
+	local bool bShowSettings;
+	local string SectionName;
+
+	super.BeforePaint(C, X, Y);
+
+	// A new match gives us a new player, and this window outlives the match.
+	// What the tab holds is from the last one: load it again, or it shows the
+	// old match's values and Save would write them into this match's section.
+	if (ResolveOwnerPawn() != LastOwnerPawn) {
+		LastOwnerPawn = ResolveOwnerPawn();
+		bLastAdminState = false;
+		bLoadSucceeded = false;
+		bPendingAdminLogin = false;
+		NextRefreshRequestTime = 0; // the level clock started over
+	}
+
+	// Which ini section this match's settings come from.
+	SectionName = GetSettingsName();
+	if (SectionName != "")
+		Lbl_Header.SetText(HeaderText@"-"@SectionName);
+	else
+		Lbl_Header.SetText(HeaderText);
+
+	if (bPendingAdminLogin && GetNowTimeSeconds() > LoginPendingUntilTime)
+		bPendingAdminLogin = false;
+
+	if (bPendingAdminLogin || AreSettingsLoaded() == false)
+		RequestSettings();
+
+	bAdmin = HasServerAdminAccess();
+	if (bAdmin)
+		bPendingAdminLogin = false;
+	if (bLastAdminState != bAdmin) {
+		bLastAdminState = bAdmin;
+		bLoadSucceeded = false;
+	}
+
+	if (bAdmin && AreSettingsLoaded() && bLoadSucceeded == false)
+		LoadSettings();
+
+	UpdateStatusText();
+	UpdateAuthButton();
+	UpdateTogglePasswordButton();
+	if (Btn_DeletePassword != none && Cmb_AdminPassword != none)
+		Btn_DeletePassword.bDisabled = (class'StringUtils'.static.Trim(Cmb_AdminPassword.GetValue()) == "");
+
+	WndWidth = WinWidth - 2*PaddingX;
+	ConfigureSettingControls(C, WndWidth);
+	Top = PaddingY;
+	bShowSettings = bAdmin && AreSettingsLoaded();
+
+	LayoutControl(Lbl_Header, true, WndWidth, Top);
+	LayoutControl(Lbl_Status, true, WndWidth, Top);
+	LayoutControl(Lbl_MoreInformation, bAdmin, WndWidth, Top);
+	LayoutControl(Btn_AdminAuth, true, WndWidth, Top);
+
+	LayoutControl(Lbl_Login, !bAdmin, WndWidth, Top);
+	LayoutPasswordControls(C, !bAdmin, WndWidth, Top);
+
+	LayoutSettingControls(bShowSettings, WndWidth, Top);
+
+	DesiredHeight = Top + PaddingY;
+}
+
+function Notify(UWindowDialogControl C, byte E) {
+	super.Notify(C, E);
+
+	if (E == DE_Click && C == Btn_AdminAuth) {
+		if (HasServerAdminAccess())
+			AdminLogoutFromUI();
+		else
+			AdminLoginFromUI();
+	} else if (E == DE_Click && C == Btn_DeletePassword) {
+		DeletePasswordFromUI();
+	} else if (E == DE_Click && C == Btn_TogglePasswordVisibility) {
+		if (Cmb_AdminPassword != none) {
+			Cmb_AdminPassword.ToggleMaskInput();
+			UpdateTogglePasswordButton();
+		}
+	}
+}
+
+function Load() {
+	bLastAdminState = HasServerAdminAccess();
+	bLoadSucceeded = false;
+	bPendingAdminLogin = false;
+	ResetSettingsCache();
+	RequestSettings(true);
+	PopulatePasswordHistory();
+	UpdateStatusText();
+	UpdateAuthButton();
+}
+
+function Save() {
+	if (HasServerAdminAccess() == false) {
+		bPendingAdminLogin = false;
+		SetStatusText(StatusLoginText);
+		return;
+	}
+
+	if (AreSettingsLoaded() == false) {
+		ResetSettingsCache();
+		RequestSettings(true);
+		return;
+	}
+
+	SaveSettings();
+	bPendingAdminLogin = false;
+	SetStatusText(StatusAdminText);
 }
 
 function SaveConfigs() {
