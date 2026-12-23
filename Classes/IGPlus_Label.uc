@@ -13,10 +13,6 @@ function MouseEnter()
 	if(HelpText != "") ToolTip(HelpText);
 }
 
-function RClick(float X, float Y)
-{
-	local UWindowMessageBox W;
-	if (HelpText == "") return;
-	W = MessageBox(Text, HelpText, MB_OK, MR_OK);
-	W.bLeaveOnscreen = true;
+function RClick(float X, float Y) {
+	class'IGPlus_ControlHelp'.static.ShowAll(self);
 }

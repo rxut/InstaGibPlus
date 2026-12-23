@@ -1377,6 +1377,21 @@ function TestSettingKeys() {
 		"Unknown_setting_names_are_refused");
 }
 
+// A tooltip is the help up to the first line break, typed as \n or a real one.
+function TestControlHelp() {
+	local string CR, LF;
+
+	CR = Chr(13);
+	LF = Chr(10);
+	LogTestResult(class'IGPlus_ControlHelp'.static.FirstLine("One") == "One"
+		&& class'IGPlus_ControlHelp'.static.FirstLine("One\\nTwo\\nThree") == "One"
+		&& class'IGPlus_ControlHelp'.static.FirstLine("One"$CR$LF$"Two\\nThree") == "One"
+		&& class'IGPlus_ControlHelp'.static.FirstLine("One\\nTwo"$LF$"Three") == "One"
+		&& class'IGPlus_ControlHelp'.static.FirstLine("One"$LF$"Two"$CR$"Three") == "One"
+		&& class'IGPlus_ControlHelp'.static.FirstLine("\\nTwo") == "",
+		"Tooltip_is_the_first_line_of_the_help");
+}
+
 event int main(string Params) {
 	TestDataBuffer();
 	TestDetEffectiveAnimTime();
@@ -1406,5 +1421,6 @@ event int main(string Params) {
 	TestHeadHitbox();
 	TestHeadTween();
 	TestSettingKeys();
+	TestControlHelp();
 	return 0;
 }

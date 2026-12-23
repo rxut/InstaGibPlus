@@ -28,33 +28,12 @@ function MouseLeave() {
 }
 
 function MouseEnter() {
-	local int CutPos;
-	local int CutPos2;
-
 	Super.MouseEnter();
 
-	if(HelpText != "") {
-		CutPos = InStr(HelpText, "\\n");
-
-		CutPos2 = InStr(HelpText, Chr(13));
-		if ((CutPos == -1 && CutPos2 >= 0) || (CutPos >= 0 && CutPos2 >= 0 && CutPos2 < CutPos))
-			CutPos = CutPos2;
-
-		CutPos2 = InStr(HelpText, Chr(10));
-		if ((CutPos == -1 && CutPos2 >= 0) || (CutPos >= 0 && CutPos2 >= 0 && CutPos2 < CutPos))
-			CutPos = CutPos2;
-
-		if (CutPos >= 0)
-			ToolTip(Left(HelpText, CutPos));
-		else
-			ToolTip(HelpText);
-	}
+	if(HelpText != "")
+		ToolTip(class'IGPlus_ControlHelp'.static.FirstLine(HelpText));
 }
 
-function RClick(float X, float Y)
-{
-	local UWindowMessageBox W;
-	if (HelpText == "") return;
-	W = MessageBox(Text, HelpText, MB_OK, MR_OK);
-	W.bLeaveOnscreen = true;
+function RClick(float X, float Y) {
+	class'IGPlus_ControlHelp'.static.ShowAll(self);
 }
