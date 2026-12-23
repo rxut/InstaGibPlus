@@ -235,7 +235,7 @@ function SavePasswordHistory(string Password) {
 		Settings.ServerAdminPasswords[i] = Settings.ServerAdminPasswords[i - 1];
 
 	Settings.ServerAdminPasswords[0] = Password;
-	Settings.SaveConfig();
+	Settings.IGPlus_Save();
 
 	PopulatePasswordHistory();
 	if (Cmb_AdminPassword != none)
@@ -267,7 +267,7 @@ function DeletePasswordFromHistory(string Password) {
 	for (i = WriteIndex; i < arraycount(Settings.ServerAdminPasswords); i++)
 		Settings.ServerAdminPasswords[i] = "";
 
-	Settings.SaveConfig();
+	Settings.IGPlus_Save();
 	PopulatePasswordHistory();
 }
 
@@ -626,7 +626,7 @@ function SaveConfigs() {
 	Settings.MenuY = Dialog.WinTop;
 	Settings.MenuWidth = Dialog.WinWidth;
 	Settings.MenuHeight = Dialog.WinHeight;
-	Settings.SaveConfig();
+	Settings.IGPlus_Save();
 }
 
 defaultproperties
