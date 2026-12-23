@@ -1911,14 +1911,15 @@ function Mutate(string MutateString, PlayerPawn Sender)
 			Sender.ClientMessage(BADminText);
 	}
 
-	if (Settings.bFastTeams)
+	// Not for spectators: a coach would lose the team they coach.
+	if (Settings.bFastTeams && Spectator(Sender) == None)
 	{
 		if (MutateString ~= "FixTeams")
 			MakeTeamsEven(Sender);
 		else if (MutateString ~= "NextTeam")
 			NextTeam(Sender);
-		else if (Left(MutateString, 11) ~= "ChangeTeam")
-			SetTeam(Sender, Mid(MutateString, 12));
+		else if (Left(MutateString, 10) ~= "ChangeTeam")
+			SetTeam(Sender, Mid(MutateString, 11));
 	}
 
 	if ( NextMutator != None )
@@ -2022,7 +2023,7 @@ function SetTeam(PlayerPawn zzP, string zzsteam)
 		else
 			zzbvalid = false;
 
-		if (!zzbvalid && zzteam >= TeamGamePlus(zzDMP).MaxTeams)
+		if (zzteam >= TeamGamePlus(zzDMP).MaxTeams)
 			zzbvalid = false;
 
 		if (!zzbvalid)

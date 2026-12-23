@@ -1574,7 +1574,7 @@ Whether to allow the multi-weapon bug to be (ab)used.
 **Type: bool**  
 **Default: True**  
 
-Whether to allow the use of `mutate FixTeams`, `mutate NextTeam`, and `mutate ChangeTeam <Team>` or not. `True` enables the use of these commands, `False` disables.
+Whether to allow the use of `mutate FixTeams`, `mutate NextTeam`, and `mutate ChangeTeam <Team>` or not. `True` enables the use of these commands, `False` disables. During a match, `NextTeam` and `ChangeTeam` work only once a minute on the whole server.
 
 ## bUseClickboard
 
