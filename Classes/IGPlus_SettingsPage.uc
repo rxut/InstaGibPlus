@@ -15,6 +15,9 @@ var float SeparatorSpacing;
 var float ControlOffset;
 var bool bLoadSucceeded;
 
+function Load();
+function Save();
+
 function ClientSettings FindSettingsObject() {
 	local bbPlayer P;
 	local bbCHSpectator S;

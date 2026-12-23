@@ -1,16 +1,13 @@
 ﻿class IGPlus_SettingsScroll extends UWindowScrollingDialogClient;
 
-enum ESettingsTab {
-	ST_Client,
-	ST_Server,
-	ST_Weapon
-};
+// The tabs, as indices of the arrays below.
+const TAB_Client = 0;
+const TAB_Server = 1;
+const TAB_Weapon = 2;
 
 var UWindowSmallButton Btn_Close;
 var UWindowSmallButton Btn_Save;
-var UWindowSmallButton Btn_ClientTab;
-var UWindowSmallButton Btn_ServerTab;
-var UWindowSmallButton Btn_WeaponTab;
+var UWindowSmallButton Btn_Tabs[3];
 var localized string SaveButtonText;
 var localized string SaveButtonToolTip;
 var localized string ClientTabText;
@@ -20,154 +17,58 @@ var localized string ServerTabToolTip;
 var localized string WeaponTabText;
 var localized string WeaponTabToolTip;
 
-var class<UWindowDialogClientWindow> ServerTabClass;
-var class<UWindowDialogClientWindow> WeaponTabClass;
-var ESettingsTab ActiveTab;
-var UWindowDialogClientWindow ClientTabArea;
-var UWindowDialogClientWindow ServerTabArea;
-var UWindowDialogClientWindow WeaponTabArea;
+var IGPlus_SettingsPage Pages[3];
+var class<IGPlus_SettingsPage> PageClasses[3]; // the client page is ClientClass
+var int ActiveTab;
 
 var float FixedPaddingX;
 var float FixedPaddingY;
 var float TabButtonGap;
 
-function UpdateTabButtons() {
-	if (Btn_ClientTab == none || Btn_ServerTab == none || Btn_WeaponTab == none)
-		return;
+function SetActiveTab(int NewTab) {
+	local int i;
 
-	Btn_ClientTab.SetText(ClientTabText);
-	Btn_ClientTab.ToolTipString = ClientTabToolTip;
-	Btn_ServerTab.SetText(ServerTabText);
-	Btn_ServerTab.ToolTipString = ServerTabToolTip;
-	Btn_WeaponTab.SetText(WeaponTabText);
-	Btn_WeaponTab.ToolTipString = WeaponTabToolTip;
-
-	if (ActiveTab == ST_Client) {
-		if (Btn_ClientTab.bWindowVisible)
-			Btn_ClientTab.HideWindow();
-		if (Btn_ServerTab.bWindowVisible == false)
-			Btn_ServerTab.ShowWindow();
-		if (Btn_WeaponTab.bWindowVisible == false)
-			Btn_WeaponTab.ShowWindow();
-	} else if (ActiveTab == ST_Server) {
-		if (Btn_ServerTab.bWindowVisible)
-			Btn_ServerTab.HideWindow();
-		if (Btn_ClientTab.bWindowVisible == false)
-			Btn_ClientTab.ShowWindow();
-		if (Btn_WeaponTab.bWindowVisible == false)
-			Btn_WeaponTab.ShowWindow();
-	} else {
-		if (Btn_WeaponTab.bWindowVisible)
-			Btn_WeaponTab.HideWindow();
-		if (Btn_ServerTab.bWindowVisible == false)
-			Btn_ServerTab.ShowWindow();
-		if (Btn_ClientTab.bWindowVisible == false)
-			Btn_ClientTab.ShowWindow();
-	}
-}
-
-function EnsureServerTabArea() {
-	if (ServerTabArea != none)
-		return;
-
-	if (ServerTabClass == none)
-		return;
-
-	ServerTabArea = UWindowDialogClientWindow(CreateWindow(ServerTabClass, 0, 0, WinWidth, WinHeight, OwnerWindow));
-	if (ServerTabArea != none)
-		ServerTabArea.HideWindow();
-}
-
-function EnsureWeaponTabArea() {
-	if (WeaponTabArea != none)
-		return;
-
-	if (WeaponTabClass == none)
-		return;
-
-	WeaponTabArea = UWindowDialogClientWindow(CreateWindow(WeaponTabClass, 0, 0, WinWidth, WinHeight, OwnerWindow));
-	if (WeaponTabArea != none)
-		WeaponTabArea.HideWindow();
-}
-
-function HideAllTabAreas() {
-	if (ClientTabArea != none && ClientTabArea.bWindowVisible)
-		ClientTabArea.HideWindow();
-	if (ServerTabArea != none && ServerTabArea.bWindowVisible)
-		ServerTabArea.HideWindow();
-	if (WeaponTabArea != none && WeaponTabArea.bWindowVisible)
-		WeaponTabArea.HideWindow();
-}
-
-function SetActiveTab(ESettingsTab NewTab) {
 	if (NewTab == ActiveTab && ClientArea != none)
 		return;
 
-	EnsureServerTabArea();
-	EnsureWeaponTabArea();
-	HideAllTabAreas();
-
-	ActiveTab = NewTab;
-	if (ActiveTab == ST_Server && ServerTabArea != none) {
-		if (ServerTabArea.bWindowVisible == false)
-			ServerTabArea.ShowWindow();
-		ClientArea = ServerTabArea;
-	} else if (ActiveTab == ST_Weapon && WeaponTabArea != none) {
-		if (WeaponTabArea.bWindowVisible == false)
-			WeaponTabArea.ShowWindow();
-		ClientArea = WeaponTabArea;
-	} else {
-		if (ClientTabArea != none && ClientTabArea.bWindowVisible == false)
-			ClientTabArea.ShowWindow();
-		ClientArea = ClientTabArea;
-		ActiveTab = ST_Client;
+	for (i = 0; i < arraycount(Pages); i++) {
+		if (Pages[i] == none)
+			Pages[i] = IGPlus_SettingsPage(CreateWindow(PageClasses[i], 0, 0, WinWidth, WinHeight, OwnerWindow));
+		if (Pages[i].bWindowVisible)
+			Pages[i].HideWindow();
 	}
 
-	UpdateTabButtons();
+	ActiveTab = NewTab;
+	Pages[ActiveTab].ShowWindow();
+	ClientArea = Pages[ActiveTab];
+
+	// The open tab has no button.
+	if (Btn_Tabs[ActiveTab].bWindowVisible)
+		Btn_Tabs[ActiveTab].HideWindow();
+	for (i = 0; i < arraycount(Btn_Tabs); i++)
+		if (i != ActiveTab && Btn_Tabs[i].bWindowVisible == false)
+			Btn_Tabs[i].ShowWindow();
+
 	Load();
+}
+
+function UWindowSmallButton AddButton(string T, string Tip, float X) {
+	local UWindowSmallButton Btn;
+
+	Btn = UWindowSmallButton(FixedArea.CreateControl(class'UWindowSmallButton', X, FixedPaddingY, 32, 16));
+	Btn.SetText(T);
+	Btn.ToolTipString = Tip;
+	Btn.Register(self);
+	return Btn;
 }
 
 function Created() {
 	super.Created();
 
-	Btn_ClientTab = UWindowSmallButton(FixedArea.CreateControl(
-		class'UWindowSmallButton',
-		FixedPaddingX,
-		FixedPaddingY,
-		32,
-		16
-	));
-	Btn_ClientTab.Register(self);
-
-	Btn_ServerTab = UWindowSmallButton(FixedArea.CreateControl(
-		class'UWindowSmallButton',
-		FixedPaddingX,
-		FixedPaddingY,
-		32,
-		16
-	));
-	Btn_ServerTab.Register(self);
-
-	Btn_WeaponTab = UWindowSmallButton(FixedArea.CreateControl(
-		class'UWindowSmallButton',
-		FixedPaddingX,
-		FixedPaddingY,
-		32,
-		16
-	));
-	Btn_WeaponTab.Register(self);
-
-	Btn_Save = UWindowSmallButton(FixedArea.CreateControl(
-		class'UWindowSmallButton',
-		FixedArea.WinWidth-FixedPaddingX-72,
-		FixedPaddingY,
-		32,
-		16
-	));
-	Btn_Save.SetText(SaveButtonText);
-	Btn_Save.ToolTipString = SaveButtonToolTip;
-	Btn_Save.Register(self);
-
+	Btn_Tabs[TAB_Client] = AddButton(ClientTabText, ClientTabToolTip, FixedPaddingX);
+	Btn_Tabs[TAB_Server] = AddButton(ServerTabText, ServerTabToolTip, FixedPaddingX);
+	Btn_Tabs[TAB_Weapon] = AddButton(WeaponTabText, WeaponTabToolTip, FixedPaddingX);
+	Btn_Save = AddButton(SaveButtonText, SaveButtonToolTip, FixedArea.WinWidth-FixedPaddingX-72);
 	Btn_Close = UWindowSmallButton(FixedArea.CreateControl(
 		class'UWindowSmallCloseButton',
 		FixedArea.WinWidth-FixedPaddingX-32,
@@ -178,25 +79,30 @@ function Created() {
 
 	FixedArea.WinHeight = 2*FixedPaddingY + 16;
 
-	ClientTabArea = ClientArea;
+	Pages[TAB_Client] = IGPlus_SettingsPage(ClientArea);
 
-	ActiveTab = ST_Weapon;
-	SetActiveTab(ST_Client);
+	ActiveTab = TAB_Weapon;
+	SetActiveTab(TAB_Client);
 }
 
 function Notify(UWindowDialogControl C, byte E)
 {
+	local int i;
+
 	Super.Notify(C, E);
 
-	if (E == DE_Click && C == Btn_ClientTab) {
-		SetActiveTab(ST_Client);
-	} else if (E == DE_Click && C == Btn_ServerTab) {
-		SetActiveTab(ST_Server);
-	} else if (E == DE_Click && C == Btn_WeaponTab) {
-		SetActiveTab(ST_Weapon);
-	} else if (E == DE_Click && C == Btn_Save) {
+	if (E != DE_Click)
+		return;
+
+	for (i = 0; i < arraycount(Btn_Tabs); i++)
+		if (C == Btn_Tabs[i]) {
+			SetActiveTab(i);
+			return;
+		}
+
+	if (C == Btn_Save) {
 		Save();
-		if (IGPlus_SettingsContent(ClientArea) != none)
+		if (ActiveTab == TAB_Client)
 			Load();
 	}
 }
@@ -217,9 +123,9 @@ function BeforePaint(Canvas C, float X, float Y) {
 	super.BeforePaint(C, X, Y);
 
 	TabLeft = FixedPaddingX;
-	LayoutTabButton(Btn_ServerTab, C, TabLeft);
-	LayoutTabButton(Btn_WeaponTab, C, TabLeft);
-	LayoutTabButton(Btn_ClientTab, C, TabLeft);
+	LayoutTabButton(Btn_Tabs[TAB_Server], C, TabLeft);
+	LayoutTabButton(Btn_Tabs[TAB_Weapon], C, TabLeft);
+	LayoutTabButton(Btn_Tabs[TAB_Client], C, TabLeft);
 
 	Btn_Close.AutoWidth(C);
 	Btn_Close.WinLeft = FixedArea.WinWidth-FixedPaddingX-Btn_Close.WinWidth;
@@ -229,29 +135,19 @@ function BeforePaint(Canvas C, float X, float Y) {
 }
 
 function Load() {
-	if (IGPlus_SettingsContent(ClientArea) != none)
-		IGPlus_SettingsContent(ClientArea).Load();
-	else if (IGPlus_ServerSettingsContent(ClientArea) != none)
-		IGPlus_ServerSettingsContent(ClientArea).Load();
-	else if (IGPlus_WeaponSettingsContent(ClientArea) != none)
-		IGPlus_WeaponSettingsContent(ClientArea).Load();
+	Pages[ActiveTab].Load();
 }
 
 function Save() {
-	if (IGPlus_SettingsContent(ClientArea) != none)
-		IGPlus_SettingsContent(ClientArea).Save();
-	else if (IGPlus_ServerSettingsContent(ClientArea) != none)
-		IGPlus_ServerSettingsContent(ClientArea).Save();
-	else if (IGPlus_WeaponSettingsContent(ClientArea) != none)
-		IGPlus_WeaponSettingsContent(ClientArea).Save();
+	Pages[ActiveTab].Save();
 }
 
 defaultproperties
 {
 	ClientClass=class'IGPlus_SettingsContent'
 	FixedAreaClass=class'UWindowDialogClientWindow'
-	ServerTabClass=class'IGPlus_ServerSettingsContent'
-	WeaponTabClass=class'IGPlus_WeaponSettingsContent'
+	PageClasses(1)=class'IGPlus_ServerSettingsContent'
+	PageClasses(2)=class'IGPlus_WeaponSettingsContent'
 
 	SaveButtonText="Save"
 	SaveButtonToolTip="Saves the current settings to InstaGibPlus.ini"
