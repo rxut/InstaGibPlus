@@ -1,39 +1,4 @@
-﻿class IGPlus_WeaponSettingsContent extends UMenuPageWindow;
-
-enum EEditControlType {
-	ECT_Text,
-	ECT_Integer,
-	ECT_Real
-};
-
-var UWindowLabelControl Lbl_Header;
-var localized string HeaderText;
-var UWindowLabelControl Lbl_Status;
-var localized string StatusAdminText;
-var localized string StatusLoginText;
-var localized string StatusLoadingText;
-var localized string StatusLoginPendingText;
-var UWindowLabelControl Lbl_MoreInformation;
-var localized string MoreInformationText;
-var UWindowLabelControl Lbl_Login;
-var localized string LoginText;
-var IGPlus_PasswordComboBox Cmb_AdminPassword;
-var localized string AdminPasswordText;
-var localized string AdminPasswordHelp;
-var IGPlus_Button Btn_DeletePassword;
-var localized string DeletePasswordButtonText;
-var localized string DeletePasswordButtonHelp;
-var IGPlus_Button Btn_TogglePasswordVisibility;
-var localized string TogglePasswordShowText;
-var localized string TogglePasswordShowHelp;
-var localized string TogglePasswordHideText;
-var localized string TogglePasswordHideHelp;
-var IGPlus_Button Btn_AdminAuth;
-var localized string LoginButtonText;
-var localized string LoginButtonHelp;
-var localized string LogoutButtonText;
-var localized string LogoutButtonHelp;
-var localized string LoginRequiredText;
+﻿class IGPlus_WeaponSettingsContent extends IGPlus_AdminSettingsPage;
 
 var UWindowLabelControl Lbl_EnhancedSplash;
 var localized string EnhancedSplashText;
@@ -541,52 +506,6 @@ var UWindowCheckbox Chk_TranslocatorCompensatePing;
 var localized string TranslocatorCompensatePingText;
 var localized string TranslocatorCompensatePingHelp;
 
-var float PaddingX;
-var float PaddingY;
-var float LineSpacing;
-var float SeparatorSpacing;
-var float ControlOffset;
-var bool bLastAdminState;
-var PlayerPawn LastOwnerPawn; // whose match the tab's values are from
-var bool bLoadSucceeded;
-var bool bPendingAdminLogin;
-var float LoginPendingUntilTime;
-var float NextRefreshRequestTime;
-
-
-function ClientSettings FindSettingsObject() {
-	local bbPlayer P;
-	local bbCHSpectator S;
-
-	if (GetPlayerOwner().IsA('bbPlayer') && bbPlayer(GetPlayerOwner()).Settings != none)
-		return bbPlayer(GetPlayerOwner()).Settings;
-
-	if (GetPlayerOwner().IsA('bbCHSpectator') && bbCHSpectator(GetPlayerOwner()).Settings != none)
-		return bbCHSpectator(GetPlayerOwner()).Settings;
-
-	foreach GetPlayerOwner().AllActors(class'bbPlayer', P)
-		if (P.Settings != none)
-			return P.Settings;
-
-	foreach GetPlayerOwner().AllActors(class'bbCHSpectator', S)
-		if (S.Settings != none)
-			return S.Settings;
-
-	return none;
-}
-
-function PlayerPawn ResolveOwnerPawn() {
-	return GetPlayerOwner();
-}
-
-function bbPlayer ResolveOwnerBBPlayer() {
-	return bbPlayer(ResolveOwnerPawn());
-}
-
-function bbCHSpectator ResolveOwnerBBSpectator() {
-	return bbCHSpectator(ResolveOwnerPawn());
-}
-
 // 0: every weapon (ST_Mutator), 1: NextIG, 2: NextSA, 3: NextSDOM.
 function int WeaponSettingsMode() {
 	if (ResolveOwnerBBPlayer() != none)
@@ -656,20 +575,6 @@ function bool HasServerAdminAccess() {
 	return false;
 }
 
-function float GetNowTimeSeconds() {
-	local LevelInfo L;
-
-	L = GetLevel();
-	if (L == none)
-		return 0;
-
-	return L.TimeSeconds;
-}
-
-function SetStatusText(string Text) {
-	Lbl_Status.SetText(Text);
-}
-
 function UpdateStatusText() {
 	if (HasServerAdminAccess() == false) {
 		if (bPendingAdminLogin && GetNowTimeSeconds() <= LoginPendingUntilTime)
@@ -680,50 +585,6 @@ function UpdateStatusText() {
 		SetStatusText(StatusLoadingText);
 	else
 		SetStatusText(StatusAdminText);
-}
-
-function UpdateAuthButton() {
-	if (Btn_AdminAuth == none)
-		return;
-
-	if (HasServerAdminAccess()) {
-		Btn_AdminAuth.SetText(LogoutButtonText);
-		Btn_AdminAuth.SetHelpText(LogoutButtonHelp);
-	} else {
-		Btn_AdminAuth.SetText(LoginButtonText);
-		Btn_AdminAuth.SetHelpText(LoginButtonHelp);
-	}
-}
-
-function UpdateTogglePasswordButton() {
-	if (Btn_TogglePasswordVisibility == none || Cmb_AdminPassword == none)
-		return;
-
-	if (Cmb_AdminPassword.bMaskInput) {
-		Btn_TogglePasswordVisibility.SetText(TogglePasswordShowText);
-		Btn_TogglePasswordVisibility.SetHelpText(TogglePasswordShowHelp);
-		Btn_TogglePasswordVisibility.ToolTipString = TogglePasswordShowHelp;
-	} else {
-		Btn_TogglePasswordVisibility.SetText(TogglePasswordHideText);
-		Btn_TogglePasswordVisibility.SetHelpText(TogglePasswordHideHelp);
-		Btn_TogglePasswordVisibility.ToolTipString = TogglePasswordHideHelp;
-	}
-}
-
-function string BoolToString(bool B) {
-	if (B)
-		return "True";
-	return "False";
-}
-
-function SendMutateCommand(string Cmd) {
-	local PlayerPawn P;
-
-	P = ResolveOwnerPawn();
-	if (P == none)
-		return;
-
-	P.Mutate(Cmd);
 }
 
 function SendWeaponSetting(string Key, string Value) {
@@ -769,109 +630,6 @@ function RequestWeaponSettings(optional bool bForce) {
 		NextRefreshRequestTime = NowTime + 1.0;
 	}
 }
-
-function PopulatePasswordHistory() {
-	local ClientSettings Settings;
-	local int i;
-	local string FirstPassword;
-
-	if (Cmb_AdminPassword == none)
-		return;
-
-	Settings = FindSettingsObject();
-	Cmb_AdminPassword.Clear();
-	if (Settings == none)
-		return;
-
-	for (i = 0; i < arraycount(Settings.ServerAdminPasswords); i++) {
-		if (Settings.ServerAdminPasswords[i] != "") {
-			Cmb_AdminPassword.AddItem(Settings.ServerAdminPasswords[i]);
-			if (FirstPassword == "")
-				FirstPassword = Settings.ServerAdminPasswords[i];
-		}
-	}
-
-	if (FirstPassword != "")
-		Cmb_AdminPassword.SetValue(FirstPassword);
-	else
-		Cmb_AdminPassword.SetValue("");
-}
-
-function SavePasswordHistory(string Password) {
-	local ClientSettings Settings;
-	local int i;
-	local int FoundIndex;
-
-	if (Password == "")
-		return;
-
-	Settings = FindSettingsObject();
-	if (Settings == none)
-		return;
-
-	FoundIndex = -1;
-	for (i = 0; i < arraycount(Settings.ServerAdminPasswords); i++) {
-		if (Settings.ServerAdminPasswords[i] == Password) {
-			FoundIndex = i;
-			break;
-		}
-	}
-
-	if (FoundIndex >= 0) {
-		for (i = FoundIndex + 1; i < arraycount(Settings.ServerAdminPasswords); i++)
-			Settings.ServerAdminPasswords[i - 1] = Settings.ServerAdminPasswords[i];
-	}
-
-	for (i = arraycount(Settings.ServerAdminPasswords) - 1; i > 0; i--)
-		Settings.ServerAdminPasswords[i] = Settings.ServerAdminPasswords[i - 1];
-
-	Settings.ServerAdminPasswords[0] = Password;
-	Settings.SaveConfig();
-
-	PopulatePasswordHistory();
-	if (Cmb_AdminPassword != none)
-		Cmb_AdminPassword.SetValue(Password);
-}
-
-function DeletePasswordFromHistory(string Password) {
-	local ClientSettings Settings;
-	local int i;
-	local int WriteIndex;
-	local string CurrentPassword;
-
-	if (Password == "")
-		return;
-
-	Settings = FindSettingsObject();
-	if (Settings == none)
-		return;
-
-	WriteIndex = 0;
-	for (i = 0; i < arraycount(Settings.ServerAdminPasswords); i++) {
-		CurrentPassword = Settings.ServerAdminPasswords[i];
-		if (CurrentPassword != "" && CurrentPassword != Password) {
-			Settings.ServerAdminPasswords[WriteIndex] = CurrentPassword;
-			WriteIndex++;
-		}
-	}
-
-	for (i = WriteIndex; i < arraycount(Settings.ServerAdminPasswords); i++)
-		Settings.ServerAdminPasswords[i] = "";
-
-	Settings.SaveConfig();
-	PopulatePasswordHistory();
-}
-
-function DeletePasswordFromUI() {
-	local string Password;
-
-	if (Cmb_AdminPassword == none)
-		return;
-
-	Password = class'StringUtils'.static.Trim(Cmb_AdminPassword.GetValue());
-	DeletePasswordFromHistory(Password);
-}
-
 
 function SaveWeaponSettings() {
 	local WeaponSettings S;
@@ -1036,7 +794,6 @@ function SaveWeaponSettings() {
 	SaveWeaponSettingIfChanged(S, "TranslocatorCompensatePing", BoolToString(Chk_TranslocatorCompensatePing.bChecked));
 }
 
-
 function AdminLoginFromUI() {
 	local string Password;
 	local PlayerPawn P;
@@ -1073,240 +830,6 @@ function AdminLogoutFromUI() {
 	ResetLocalWeaponSettingsCache();
 	RequestWeaponSettings(true);
 }
-
-function UWindowCheckbox CreateCheckbox(string T, optional string HT) {
-	local UWindowCheckbox Chk;
-
-	Chk = UWindowCheckbox(CreateControl(class'IGPlus_Checkbox', PaddingX, ControlOffset, 200, 1));
-	Chk.SetText(T);
-	Chk.SetHelpText(HT);
-	Chk.ToolTipString = HT;
-	Chk.SetFont(F_Normal);
-	Chk.Align = TA_Left;
-	ControlOffset += LineSpacing;
-
-	return Chk;
-}
-
-function IGPlus_EditControl CreateEdit(
-	EEditControlType ECT,
-	string T,
-	optional string HT,
-	optional int MaxLength,
-	optional float EditBoxWidth
-) {
-	local IGPlus_EditControl Edit;
-
-	Edit = IGPlus_EditControl(CreateControl(class'IGPlus_EditControl', PaddingX, ControlOffset, 200, 1));
-	Edit.SetText(T);
-	Edit.SetHelpText(HT);
-	Edit.SetFont(F_Normal);
-	Edit.Align = TA_Left;
-	if (MaxLength > 0)
-		Edit.SetMaxLength(MaxLength);
-
-	if (EditBoxWidth > 0) {
-		Edit.EditBoxWidthFraction = 0.5;
-		Edit.EditBoxMinWidth = EditBoxWidth;
-		Edit.EditBoxMaxWidth = EditBoxWidth;
-	}
-
-	switch(ECT) {
-		case ECT_Integer:
-			Edit.SetNumericOnly(true);
-			Edit.SetNumericFloat(false);
-			break;
-		case ECT_Real:
-			Edit.SetNumericOnly(true);
-			Edit.SetNumericFloat(true);
-			break;
-	}
-
-	ControlOffset += LineSpacing;
-
-	return Edit;
-}
-
-function UWindowLabelControl CreateLabel(string T, optional string HT) {
-	local UWindowLabelControl Lbl;
-
-	Lbl = UWindowLabelControl(CreateControl(class'IGPlus_Label', PaddingX, ControlOffset, 200, 1));
-	Lbl.SetText(T);
-	Lbl.SetHelpText(HT);
-	Lbl.SetFont(F_Normal);
-	Lbl.Align = TA_Left;
-	ControlOffset += LineSpacing;
-
-	return Lbl;
-}
-
-function UWindowLabelControl CreateSeparator(string T, optional string HT) {
-	local UWindowLabelControl Lbl;
-
-	if (ControlOffset > PaddingY)
-		ControlOffset += (SeparatorSpacing - LineSpacing);
-
-	Lbl = UWindowLabelControl(CreateControl(class'IGPlus_Separator', PaddingX, ControlOffset, 200, 1));
-	Lbl.SetText(T);
-	Lbl.SetHelpText(HT);
-	Lbl.SetFont(F_Normal);
-	Lbl.Align = TA_Left;
-	ControlOffset += LineSpacing;
-
-	return Lbl;
-}
-
-function IGPlus_PasswordComboBox CreatePasswordComboBox(
-	string T,
-	optional string HT,
-	optional bool bCanEdit
-) {
-	local IGPlus_PasswordComboBox Cmb;
-
-	Cmb = IGPlus_PasswordComboBox(CreateControl(class'IGPlus_PasswordComboBox', PaddingX, ControlOffset, 200, 1));
-	Cmb.SetText(T);
-	Cmb.SetHelpText(HT);
-	Cmb.SetFont(F_Normal);
-	Cmb.Align = TA_Left;
-	Cmb.SetEditable(bCanEdit);
-
-	ControlOffset += LineSpacing;
-
-	return Cmb;
-}
-
-function IGPlus_Button CreateButton(string T, optional string HT) {
-	local IGPlus_Button Btn;
-
-	Btn = IGPlus_Button(CreateControl(class'IGPlus_Button', PaddingX, ControlOffset, 200, 1));
-	Btn.SetText(T);
-	Btn.SetHelpText(HT);
-	Btn.Align = TA_Left;
-	ControlOffset += LineSpacing;
-
-	return Btn;
-}
-
-function LayoutControl(UWindowDialogControl C, bool bVisible, float Width, out float Y) {
-	local float Height;
-
-	if (C == none)
-		return;
-
-	if (bVisible) {
-		if (C.bWindowVisible == false)
-			C.ShowWindow();
-		C.WinLeft = PaddingX;
-		C.WinTop = Y;
-		Height = FMax(C.WinHeight, 1);
-		C.SetSize(Width, Height);
-		Y += LineSpacing;
-		return;
-	}
-
-	if (C.bWindowVisible)
-		C.HideWindow();
-}
-
-function LayoutPasswordControls(Canvas C, bool bVisible, float Width, out float Y) {
-	local float Height;
-	local float Gap;
-	local float DeleteButtonWidth;
-	local float ToggleButtonWidth;
-	local float ComboWidth;
-
-	if (Cmb_AdminPassword == none || Btn_DeletePassword == none || Btn_TogglePasswordVisibility == none)
-		return;
-
-	if (bVisible) {
-		if (Cmb_AdminPassword.bWindowVisible == false)
-			Cmb_AdminPassword.ShowWindow();
-		if (Btn_TogglePasswordVisibility.bWindowVisible == false)
-			Btn_TogglePasswordVisibility.ShowWindow();
-		if (Btn_DeletePassword.bWindowVisible == false)
-			Btn_DeletePassword.ShowWindow();
-
-		Gap = 4;
-		DeleteButtonWidth = 20;
-		ToggleButtonWidth = 40;
-		ComboWidth = FMax(Width - DeleteButtonWidth - ToggleButtonWidth - 2*Gap, 40);
-		ConfigurePasswordCombo(C, ComboWidth);
-
-		Cmb_AdminPassword.WinLeft = PaddingX;
-		Cmb_AdminPassword.WinTop = Y;
-		Height = FMax(Cmb_AdminPassword.WinHeight, 1);
-		Cmb_AdminPassword.SetSize(ComboWidth, Height);
-
-		Btn_TogglePasswordVisibility.WinLeft = PaddingX + ComboWidth + Gap;
-		Btn_TogglePasswordVisibility.WinTop = Y;
-		Height = FMax(Btn_TogglePasswordVisibility.WinHeight, 1);
-		Btn_TogglePasswordVisibility.SetSize(ToggleButtonWidth, Height);
-
-		Btn_DeletePassword.WinLeft = PaddingX + ComboWidth + ToggleButtonWidth + 2*Gap;
-		Btn_DeletePassword.WinTop = Y;
-		Height = FMax(Btn_DeletePassword.WinHeight, 1);
-		Btn_DeletePassword.SetSize(DeleteButtonWidth, Height);
-
-		Y += LineSpacing;
-		return;
-	}
-
-	if (Cmb_AdminPassword.bWindowVisible)
-		Cmb_AdminPassword.HideWindow();
-	if (Btn_TogglePasswordVisibility.bWindowVisible)
-		Btn_TogglePasswordVisibility.HideWindow();
-	if (Btn_DeletePassword.bWindowVisible)
-		Btn_DeletePassword.HideWindow();
-}
-
-function ConfigurePasswordCombo(Canvas C, float ControlWidth) {
-	local float LabelWidth;
-	local float LabelHeight;
-	local float MaxWidth;
-
-	if (Cmb_AdminPassword == none)
-		return;
-
-	Cmb_AdminPassword.TextSize(C, Cmb_AdminPassword.Text, LabelWidth, LabelHeight);
-
-	// Keep the editable area as wide as possible while preserving label visibility.
-	MaxWidth = FMax(ControlWidth - LabelWidth - 8, 40);
-	Cmb_AdminPassword.EditBoxMinWidth = FMin(70, MaxWidth);
-	Cmb_AdminPassword.EditBoxMaxWidth = MaxWidth;
-	Cmb_AdminPassword.EditBoxWidth = FClamp(
-		ControlWidth * Cmb_AdminPassword.EditBoxWidthFraction,
-		Cmb_AdminPassword.EditBoxMinWidth,
-		Cmb_AdminPassword.EditBoxMaxWidth
-	);
-}
-
-function float GetLabeledInputMaxWidth(UWindowDialogControl Control, Canvas C, float ControlWidth, optional float MinWidth) {
-	local float LabelWidth;
-	local float LabelHeight;
-
-	if (Control == none)
-		return 0;
-
-	if (MinWidth <= 0)
-		MinWidth = 40;
-
-	Control.TextSize(C, Control.Text, LabelWidth, LabelHeight);
-	return FMax(ControlWidth - LabelWidth - 8, MinWidth);
-}
-
-function ConfigureFixedWidthEdit(IGPlus_EditControl Edit, Canvas C, float ControlWidth, float PreferredWidth) {
-	local float MaxWidth;
-
-	if (Edit == none)
-		return;
-
-	MaxWidth = GetLabeledInputMaxWidth(Edit, C, ControlWidth, 40);
-	PreferredWidth = FClamp(PreferredWidth, 40, MaxWidth);
-	Edit.EditBoxMinWidth = PreferredWidth;
-	Edit.EditBoxMaxWidth = PreferredWidth;
-	Edit.EditBoxWidth = PreferredWidth;
-}
-
 
 function ConfigureResponsiveWeaponControls(Canvas C, float ControlWidth) {
 	ConfigureFixedWidthEdit(Edit_SplashMaxDiffraction, C, ControlWidth, 80);
@@ -1844,12 +1367,6 @@ function Created() {
 	Load();
 }
 
-function AfterCreate() {
-	super.AfterCreate();
-	DesiredWidth = 180;
-	DesiredHeight = ControlOffset;
-}
-
 function BeforePaint(Canvas C, float X, float Y) {
 	local float WndWidth;
 	local float Top;
@@ -2156,45 +1673,10 @@ function Save() {
 	SetStatusText(StatusAdminText);
 }
 
-function SaveConfigs() {
-	local ClientSettings Settings;
-	local UWindowWindow Dialog;
-	super.SaveConfigs();
-	Settings = FindSettingsObject();
-	if (Settings == none)
-		return;
-	Dialog = GetParent(class'UWindowFramedWindow');
-	if (Dialog == none)
-		return;
-	Settings.MenuX = Dialog.WinLeft;
-	Settings.MenuY = Dialog.WinTop;
-	Settings.MenuWidth = Dialog.WinWidth;
-	Settings.MenuHeight = Dialog.WinHeight;
-	Settings.SaveConfig();
-}
-
 defaultproperties
 {
 	HeaderText="Weapon Settings"
-	StatusAdminText="Admin access granted. Edit settings and click Save."
-	StatusLoginText="Admin access required. Enter password and click Login."
 	StatusLoadingText="Loading weapon settings..."
-	StatusLoginPendingText="Login requested..."
-	MoreInformationText="Right-click on settings to get more information"
-	LoginText="Admin Login"
-	AdminPasswordText="Password"
-	AdminPasswordHelp="Enter password"
-	DeletePasswordButtonText="X"
-	DeletePasswordButtonHelp="Delete this password from saved history"
-	TogglePasswordShowText="Show"
-	TogglePasswordShowHelp="Reveal the saved passwords (use only when not streaming)"
-	TogglePasswordHideText="Hide"
-	TogglePasswordHideHelp="Mask the saved passwords"
-	LoginButtonText="Login"
-	LoginButtonHelp="Log in as admin"
-	LogoutButtonText="Logout"
-	LogoutButtonHelp="Log out of admin account"
-	LoginRequiredText="Please enter admin password first."
 
 	EnhancedSplashText="Enhanced Splash"
 	bEnableEnhancedSplashBioText="Enable Enhanced Splash Bio"
@@ -2533,9 +2015,4 @@ defaultproperties
 	TranslocatorHealthHelp="Weapon setting: Translocator Health"
 	TranslocatorCompensatePingText="Translocator Compensate Ping"
 	TranslocatorCompensatePingHelp="Weapon setting: Translocator Compensate Ping"
-
-	PaddingX=20
-	PaddingY=12
-	LineSpacing=22
-	SeparatorSpacing=30
 }
