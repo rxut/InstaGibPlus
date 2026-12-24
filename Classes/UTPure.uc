@@ -620,7 +620,8 @@ event Tick(float zzDelta)
 			if (zzbP.zzOldNetspeed != zzbP.zzNetspeed)
 			{
 				zzbP.xxSetNetUpdateRate(1.0/zzbP.TimeBetweenNetUpdates, zzbP.zzNetspeed);
-				zzbP.zzNetspeedChanges++;			// Detect changed netspeed
+				if (IGPlus_IsNetspeedRestore(zzbP) == false)	// Only the player's own changes count
+					zzbP.zzNetspeedChanges++;		// Detect changed netspeed
 				zzbP.zzOldNetspeed = zzbP.zzNetspeed;
 				if (zzbP.zzNetspeedChanges > 5)			// Netspeed change protection
 					zzbP.xxServerCheater("NC");
@@ -2138,6 +2139,34 @@ function string GetForcedSettingValue(int Index) {
 
 function int GetForcedSettingMode(int Index) {
 	return Settings.ForcedSettings[Index].Mode;
+}
+
+// True when the new netspeed is one IGPlus_FixNetspeed puts back by itself: the
+// forced DesiredNetspeed within the rate limits, or a rise out of a rate below
+// the minimum. zzOldNetspeed still holds the netspeed before this change.
+function bool IGPlus_IsNetspeedRestore(bbPlayer P) {
+	local int i;
+	local int Mode;
+	local int Target;
+
+	if (Settings.MinClientRate > 0 && P.zzOldNetspeed > 0
+		&& P.zzOldNetspeed < Settings.MinClientRate && P.zzNetspeed >= Settings.MinClientRate)
+		return true;
+
+	for (i = 0; i < Settings.ForcedSettings.Length; ++i) {
+		Mode = GetForcedSettingMode(i);
+		if ((Mode == 1 || Mode == 2) && GetForcedSettingKey(i) ~= "DesiredNetspeed") {
+			Target = int(GetForcedSettingValue(i));
+			if (Settings.MinClientRate != 0 && Target < Settings.MinClientRate)
+				Target = Settings.MinClientRate;
+			if (Settings.MaxClientRate != 0 && Target > Settings.MaxClientRate)
+				Target = Settings.MaxClientRate;
+			// A key listed twice: either value counts as a restore.
+			if (P.zzNetspeed == Target)
+				return true;
+		}
+	}
+	return false;
 }
 
 function float RealPlayTime(float TimeStamp, float DeltaTime) {
