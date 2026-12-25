@@ -703,6 +703,14 @@ function TestTickInterp() {
 		&& class'bbPlayer'.static.IGPlus_ShotLineGap(50.0) && class'bbPlayer'.static.IGPlus_ShotLineGap(50.1) == false
 		&& class'bbPlayer'.static.IGPlus_ShotLineGap(-1.0) == false,
 		"ShotLine_the_client_line_counts_from_the_movement_tolerance_to_50_units");
+	// The spot the move before reported holds over a step up or down, not
+	// after a correction in height or sideways.
+	LogTestResult(class'bbPlayer'.static.IGPlus_ReportedStartHolds(vect(0,0,0), vect(0,0,16), 0.0)
+		&& class'bbPlayer'.static.IGPlus_ReportedStartHolds(vect(0,0,0), vect(0,0,-16), 1.0)
+		&& class'bbPlayer'.static.IGPlus_ReportedStartHolds(vect(0,0,0), vect(1,0,2), 30.0)
+		&& class'bbPlayer'.static.IGPlus_ReportedStartHolds(vect(0,0,0), vect(0,0,16), 16.0) == false
+		&& class'bbPlayer'.static.IGPlus_ReportedStartHolds(vect(0,0,0), vect(5,0,0), 0.0) == false,
+		"ShotOrigin_the_reported_spot_holds_over_a_step_not_after_a_correction");
 	// A lift carried us up before the client's own lift did: the client's
 	// spot counts while it is behind ours on the lift's path, no further than
 	// the lift went.

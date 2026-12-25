@@ -4256,7 +4256,7 @@ function vector IGPlus_PSAShotOrigin(IGPlus_ServerMove SM, float PrevTS, int Mer
 	// Exact when the previous move (and nothing between) reported it.
 	if (IGPlus_PSALastClientTS == PrevTS
 		&& Abs(SM.TimeStamp - PrevTS - SM.MoveDeltaTime) < 0.5 * SM.MoveDeltaTime
-		&& VSize(IGPlus_PSALastClientLoc - ClientStart) < 4.0) {
+		&& IGPlus_ReportedStartHolds(IGPlus_PSALastClientLoc, ClientStart, Location.Z)) {
 		ClientStart = IGPlus_PSALastClientLoc;
 		bExact = true;
 	}
@@ -4327,6 +4327,15 @@ function vector IGPlus_PSAShotOrigin(IGPlus_ServerMove SM, float PrevTS, int Mer
 
 	IGPlus_ShotOriginFrom = 2;
 	return ClientStart;
+}
+
+// A move began where the one before it ended (Reported), unless a correction
+// came between. Worked is that spot worked back from the move's end, which is
+// off by a step's height when the move went over one. Then the one nearer to
+// our own height (OurZ) is right: a correction puts the client at ours.
+static function bool IGPlus_ReportedStartHolds(vector Reported, vector Worked, float OurZ) {
+	return VSize((Reported - Worked) * vect(1,1,0)) < 4.0
+		&& (VSize(Reported - Worked) < 4.0 || Abs(Reported.Z - OurZ) < Abs(Worked.Z - OurZ));
 }
 
 // The client's own spot counts as ours for a shot when the two are no
@@ -6893,7 +6902,7 @@ function vector IGPlus_ClientMoveStart(IGPlus_ServerMove SM, float PrevTS) {
 		ClientStart += SM.ClientBase.Location;
 	if (Mover(SM.ClientBase) == none && IGPlus_PSALastClientTS == PrevTS
 		&& Abs(SM.TimeStamp - PrevTS - SM.MoveDeltaTime) < 0.5 * SM.MoveDeltaTime
-		&& VSize(IGPlus_PSALastClientLoc - ClientStart) < 4.0)
+		&& IGPlus_ReportedStartHolds(IGPlus_PSALastClientLoc, ClientStart, Location.Z))
 		ClientStart = IGPlus_PSALastClientLoc;
 	return ClientStart;
 }
