@@ -16345,11 +16345,14 @@ function xxPlayerTickEvents(float DeltaTime)
 
 	if (!bDemoStarted && zzbGameStarted && (zzbForceDemo || Settings.bAutoDemo && (DeathMatchPlus(Level.Game) == none || DeathMatchPlus(Level.Game).CountDown < 1)))
 		xxClientDemoRec();
-	if (bDemoStarted && (zzbForceDemo || Settings.bAutoDemo) && GameReplicationInfo.GameEndedComments != "") {
+	if (IGPlus_GameEndedTime >= 0 && GameReplicationInfo != none && GameReplicationInfo.GameEndedComments != "") {
 		if (IGPlus_GameEndedTime == 0)
 			IGPlus_GameEndedTime = Level.TimeSeconds;
-		else if (Level.TimeSeconds >= IGPlus_GameEndedTime + 2.0)
-			ConsoleCommand("StopDemo");
+		else if (Level.TimeSeconds >= IGPlus_GameEndedTime + 2.0) {
+			IGPlus_GameEndedTime = -1;	// Once: a demo started after this is the player's own
+			if (bDemoStarted && (zzbForceDemo || Settings.bAutoDemo))
+				ConsoleCommand("StopDemo");
+		}
 	}
 
 	// Auto Debug Data (server setting): on once per map when the server says
