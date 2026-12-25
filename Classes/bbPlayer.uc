@@ -15362,6 +15362,7 @@ function xxServerSetReadyToPlay()
 		GotoState('PlayerWarmup');
 		zzUTPure.zzDMP.ReStartPlayer(Self);
 		zzUTPure.zzbWarmupPlayers = True;
+		zzUTPure.zzDMP.bFirstBlood = True;	// No first blood during warmup, xxResetGame clears it
 	}
 }
 

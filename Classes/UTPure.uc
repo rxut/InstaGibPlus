@@ -76,9 +76,6 @@ function PreBeginPlay()
 	GameEventChain.Play(Level.TimeSeconds);
 	StringUtils = class'StringUtils'.static.Instance();
 
-	// toggle first blood so it doesn't get triggered during warmup
-	zzDMP.bFirstBlood = True;
-
  	if (zzDMP.HUDType == Class'ChallengeDominationHUD')
 		zzDMP.HUDType = Class'PureDOMHUD';
 	else if (zzDMP.HUDType == Class'ChallengeCTFHUD')
