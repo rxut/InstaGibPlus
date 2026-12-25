@@ -23735,22 +23735,27 @@ exec function SetDemoMask(optional string zzMask)
 
 exec function DemoStart()
 {
+	local string Suffix;
+
 	if (zzbDemoRecording)
 	{
 		ClientMessage("Already recording!");
 		return;
 	}
 
-	xxClientDemoRec();
+	if (bDemoStarted)	// The mask names the minute only, and a demo with the same name overwrites the first
+		Suffix = "_"$int(Level.TimeSeconds);
+	bDemoStarted = false;
+	xxClientDemoRec(Suffix);
 }
 
-simulated function xxClientDemoRec()
+simulated function xxClientDemoRec(optional string Suffix)
 {
 	local string zzS;
 
 	if (bDemoStarted) return;
 	bDemoStarted = true;
-	zzS = ConsoleCommand("DemoRec"@xxCreateDemoName(Settings.DemoMask));
+	zzS = ConsoleCommand("DemoRec"@xxCreateDemoName(Settings.DemoMask)$Suffix);
 	ClientMessage(zzS);
 	if (zzbForceDemo)
 		xxServerDemoReply(zzS);
