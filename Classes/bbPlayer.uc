@@ -11736,45 +11736,54 @@ static final function float IGPlus_DetNextShotTS(float StepTS, float DueTS, floa
 }
 
 simulated function bool IGPlus_DetIsWeaponReady(Weapon W) {
+	return IGPlus_DetNotReady(W) == '';
+}
+
+// Why this weapon may not fire on the owner's screen yet, '' when it may.
+// 'NotDet': not on the ping compensated path, so this test does not decide.
+// The old weapon in a predicted switch shows 'EntryGate', the new one's gate.
+simulated function name IGPlus_DetNotReady(Weapon W) {
 	local Pawn PawnOwner;
 	local TournamentPlayer TP;
 	local TournamentWeapon TW;
 	local bbPlayer BP;
 
 	if (!IGPlus_IsDetActiveWeapon(W))
-		return false;
+		return 'NotDet';
 
 	PawnOwner = Pawn(W.Owner);
 	if (PawnOwner == none)
-		return false;
+		return 'NoOwner';
 
 	BP = bbPlayer(PawnOwner);
 	if (BP != none && BP.IGPlus_IsDeterministicSwitchGuardActive())
-		return false;
+		return 'SwitchGuard';
 	// Server-replicated bring-up gate (set only on owning clients; stays 0
 	// server-side, where FireWindowOpen enforces the same timestamp).
 	if (BP != none && BP.Level.TimeSeconds < BP.IGPlus_DetClientEntryGateTS)
-		return false;
+		return 'EntryGate';
 	// Not equipped on the server yet (client finished its select first, e.g.
 	// while the server still plays a holstering weapon's fire anim). Only once
 	// a tagged gate arrived: a spawn equip inside Login sends none.
 	if (BP != none && BP.Level.NetMode == NM_Client
 		&& BP.IGPlus_DetClientGateWeapon != none && BP.IGPlus_DetClientGateWeapon != W)
-		return false;
+		return 'GateOtherWeapon';
 
 	TP = TournamentPlayer(PawnOwner);
 	if (TP != none && TP.ClientPending != none && TP.ClientPending != W)
-		return false;
+		return 'ClientPending';
 	if (BP != none && BP.IGPlus_DetClientSwitchPending != none && BP.IGPlus_DetClientSwitchPending != W)
-		return false;
+		return 'SwitchPending';
 	if (PawnOwner.Weapon != W)
-		return false;
+		return 'NotEquipped';
 	if (PawnOwner.PendingWeapon != none && PawnOwner.PendingWeapon != W)
-		return false;
+		return 'PendingWeapon';
 	if (W.bChangeWeapon || W.IsInState('Pickup') || W.IsInState('DownWeapon') || W.IsInState('ClientDown'))
-		return false;
+		return 'GoingDown';
 	TW = TournamentWeapon(W);
-	return TW != none && TW.bCanClientFire;
+	if (TW == none || TW.bCanClientFire == false)
+		return 'NotUpYet';
+	return '';
 }
 
 simulated function bool IGPlus_IsDetActiveWeapon(optional Weapon W) {

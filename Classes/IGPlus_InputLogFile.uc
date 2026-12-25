@@ -13,6 +13,7 @@ function string PawnCols(bool bDetReady, string DetData) {
 	local string WeaponName;
 	local string PendingName;
 	local string SwitchState;
+	local name NotReady;
 
 	if (PlayerRef == none)
 		return "||||"$bDetReady$"|"$DetData$"|";
@@ -21,7 +22,8 @@ function string PawnCols(bool bDetReady, string DetData) {
 	if (PlayerRef.PendingWeapon != none)
 		PendingName = string(PlayerRef.PendingWeapon.Class);
 	// Switch-state snapshot: holster hold, tap latch, switch guard, client
-	// entry gate, server window gate, ClientPending, weapon state name.
+	// entry gate, server window gate, ClientPending, weapon state name, why the
+	// weapon may not fire at log time.
 	SwitchState = "h="$PlayerRef.IGPlus_DetHolsterHoldUntilTS
 		$",t="$PlayerRef.IGPlus_DetPendingFireTapTS
 		$",g="$PlayerRef.IGPlus_DeterministicSwitchGuardUntil
@@ -29,8 +31,14 @@ function string PawnCols(bool bDetReady, string DetData) {
 		$",w="$PlayerRef.IGPlus_DetWeaponGateTS;
 	if (PlayerRef.ClientPending != none)
 		SwitchState = SwitchState$",cp="$PlayerRef.ClientPending.Class;
-	if (PlayerRef.Weapon != none)
+	if (PlayerRef.Weapon != none) {
 		SwitchState = SwitchState$",ws="$PlayerRef.Weapon.GetStateName();
+		// Client only, the server has its own test (IGPlus_DetFireWindowOpen).
+		if (Level.NetMode == NM_Client)
+			NotReady = PlayerRef.IGPlus_DetNotReady(PlayerRef.Weapon);
+		if (NotReady != '')
+			SwitchState = SwitchState$",nr="$NotReady;
+	}
 	return "|"$WeaponName$"|"$PendingName$"|"$bDetReady$"|"$DetData$"|"$SwitchState;
 }
 
