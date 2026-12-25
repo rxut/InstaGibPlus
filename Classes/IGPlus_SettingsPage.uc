@@ -14,6 +14,7 @@ var float LineSpacing;
 var float SeparatorSpacing;
 var float ControlOffset;
 var bool bLoadSucceeded;
+var PlayerPawn LastOwnerPawn; // whose match the tab's values are from
 
 function Load();
 function Save();

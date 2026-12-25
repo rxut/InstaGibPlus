@@ -1,6 +1,7 @@
 ﻿class IGPlus_SettingsContent extends IGPlus_SettingsPage;
 
 var ClientSettings Settings;
+var bool bLastForcedApplied; // the tab was loaded with this server's forced values in
 
 var UWindowLabelControl Lbl_Header;
 var localized string HeaderText;
@@ -887,8 +888,26 @@ function Created() {
 function BeforePaint(Canvas C, float X, float Y) {
 	local float WndWidth;
 	local UWindowWindow W;
+	local bbPlayer P;
+	local bool bForcedApplied;
 
 	super.BeforePaint(C, X, Y);
+
+	// This window outlives the match: load again for a new player, or Save
+	// writes what the last server forced into the player's ini. And once more
+	// when this server's forced values are in, they come after the player.
+	P = bbPlayer(GetPlayerOwner());
+	bForcedApplied = P != none && P.IGPlus_ForcedSettings_Applied;
+	if (GetPlayerOwner() != LastOwnerPawn || bForcedApplied != bLastForcedApplied) {
+		LastOwnerPawn = GetPlayerOwner();
+		bLastForcedApplied = bForcedApplied;
+		// Left the server: what it forced comes off, as in bbPlayer.Destroyed.
+		if (P == none && Settings != none && Settings.IGPlus_ForcedBy != none) {
+			Settings.IGPlus_ForcedBy.IGPlus_ForcedSettingsRestore();
+			Settings.IGPlus_ForcedBy = none;
+		}
+		Load();
+	}
 
 	WndWidth = WinWidth - 2*PaddingX;
 
@@ -1173,7 +1192,8 @@ function Save() {
 	if (Settings == none)
 		return;
 
-	if (bLoadSucceeded == false)
+	// A new player and not painted since: the boxes are the last match's.
+	if (bLoadSucceeded == false || GetPlayerOwner() != LastOwnerPawn)
 		return;
 
 	P = bbPlayer(GetPlayerOwner());

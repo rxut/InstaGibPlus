@@ -39,7 +39,6 @@ var localized string LogoutButtonHelp;
 var localized string LoginRequiredText;
 
 var bool bLastAdminState;
-var PlayerPawn LastOwnerPawn; // whose match the tab's values are from
 var bool bPendingAdminLogin;
 var float LoginPendingUntilTime;
 var float NextRefreshRequestTime;
