@@ -689,6 +689,8 @@ var bool IGPlus_bShotPending;
 var Weapon IGPlus_PendShotWeapon;
 var rotator IGPlus_PendShotView;
 var vector IGPlus_PendShotLoc;
+var Mover IGPlus_PendShotLift;       // the lift it counts as fired from, and the lift lead, at its own move
+var vector IGPlus_PendShotLead;
 var float IGPlus_PendShotAgo;        // how long before now the shot was fired, by our estimate
 var float IGPlus_PendShotTS;         // the shot's client time stamp (IGPlus_DetLastShotTS is the newest shot's)
 var float IGPlus_SDShotTS;           // server: the same for the shot being traced now. 0: not a waiting shot
@@ -5494,12 +5496,13 @@ function vector IGPlus_OwnLiftLead() {
 	return IGPlus_LiftTravel(Mover(Base), IGPlus_OwnLiftLagMs());
 }
 
-// Server: the lift a shot of ours counts as fired from: the one we stand on,
-// else the one the shot's client still stands on (IGPlus_ClientStillRides).
+// Server: the lift a shot of ours counts as fired from: the one the shot's
+// client still stands on (IGPlus_ClientStillRides) or a waiting shot was fired
+// from (IGPlus_QueueShot), else the one we stand on.
 function Mover IGPlus_OwnLift() {
-	if (Mover(Base) != None)
-		return Mover(Base);
-	return IGPlus_ShotLift;
+	if (IGPlus_ShotLift != None)
+		return IGPlus_ShotLift;
+	return Mover(Base);
 }
 
 // Server: how far Lift went in the last LagMs (real ms).
@@ -8648,6 +8651,8 @@ function bool IGPlus_QueueShot(Weapon W, rotator View, vector Loc) {
 	IGPlus_PendShotWeapon = W;
 	IGPlus_PendShotView = View;
 	IGPlus_PendShotLoc = Loc;
+	IGPlus_PendShotLift = IGPlus_OwnLift();
+	IGPlus_PendShotLead = IGPlus_OwnLiftLead();
 	IGPlus_PendShotAgo = IGPlus_ShotAgo(IGPlus_DetLastShotTS);
 	IGPlus_PendShotTS = IGPlus_DetLastShotTS;
 	IGPlus_PendPRTNoteTS = IGPlus_PRTNoteTS;
@@ -8685,9 +8690,10 @@ function IGPlus_RunPendingShot() {
 	local float NoteTS, SeenTime, ViewTime, LagMs;
 	local int NoteTick, Verdict, EyeByte, InterpSpan, InterpBase, OriginFrom;
 	local string Reason;
-	local bool bDrawnDiffers, bInterp, bInterpPast, bInterpHeld, bClientStart;
+	local bool bDrawnDiffers, bInterp, bInterpPast, bInterpHeld, bClientStart, bLead;
 	local float InterpR, OriginGap;
-	local vector ClientStart;
+	local vector ClientStart, Lead;
+	local Mover Lift;
 
 	if (IGPlus_bShotPending == false)
 		return;
@@ -8732,6 +8738,9 @@ function IGPlus_RunPendingShot() {
 	OriginFrom = IGPlus_ShotOriginFrom;
 	ClientStart = IGPlus_ShotClientStart;
 	bClientStart = IGPlus_bShotClientStart;
+	Lift = IGPlus_ShotLift;
+	Lead = IGPlus_ShotLead;
+	bLead = IGPlus_bShotLead;
 
 	IGPlus_PRTNoteTS = IGPlus_PendPRTNoteTS;
 	IGPlus_PRTNoteTick = IGPlus_PendPRTNoteTick;
@@ -8752,6 +8761,9 @@ function IGPlus_RunPendingShot() {
 	IGPlus_ShotOriginFrom = IGPlus_PendShotOriginFrom;
 	IGPlus_ShotClientStart = IGPlus_PendShotClientStart;
 	IGPlus_bShotClientStart = IGPlus_bPendShotClientStart;
+	IGPlus_ShotLift = IGPlus_PendShotLift;
+	IGPlus_ShotLead = IGPlus_PendShotLead;
+	IGPlus_bShotLead = true;
 
 	IGPlus_SDShotTS = IGPlus_PendShotTS;
 	IGPlus_bShotFromQueue = true;
@@ -8788,6 +8800,9 @@ function IGPlus_RunPendingShot() {
 	IGPlus_ShotOriginFrom = OriginFrom;
 	IGPlus_ShotClientStart = ClientStart;
 	IGPlus_bShotClientStart = bClientStart;
+	IGPlus_ShotLift = Lift;
+	IGPlus_ShotLead = Lead;
+	IGPlus_bShotLead = bLead;
 }
 
 // Server, every tick (ServerTick), for every player.
