@@ -1077,6 +1077,20 @@ function TestTweenPlaceholder() {
 		"TweenPlaceholder_a_restarted_tween_a_restarted_loop_and_Breath1");
 }
 
+// A demo played without the IG+ HUD: the engine's animation takes its frame step in script.
+function TestDemoAnimStep() {
+	LogTestResult(
+		NearF(class'bbPlayer'.static.IGPlus_PB_Step(-0.5, 2.0, 4.0, false, 0.9, 0.1), -0.1)
+		&& NearF(class'bbPlayer'.static.IGPlus_PB_Step(-0.2, 2.0, 4.0, false, 0.9, 0.1), 0.1)
+		&& NearF(class'bbPlayer'.static.IGPlus_PB_Step(-0.5, 2.0, 0.0, false, 0.9, 0.1), -0.5),
+		"DemoAnimStep_a_blend_runs_into_its_animation");
+	LogTestResult(
+		NearF(class'bbPlayer'.static.IGPlus_PB_Step(0.8, 2.0, 0.0, false, 0.9, 0.1), 0.9)
+		&& NearF(class'bbPlayer'.static.IGPlus_PB_Step(0.9, 2.0, 0.0, true, 0.9, 0.1), 0.1)
+		&& NearF(class'bbPlayer'.static.IGPlus_PB_Step(0.3, 0.0, 8.0, false, 0.0, 0.1), 0.0),
+		"DemoAnimStep_stops_at_the_last_frame_or_loops");
+}
+
 function plane SimAnimOf(float X, float Y, float Z, float W) {
 	local plane P;
 	P.X = X; P.Y = Y; P.Z = Z; P.W = W;
@@ -1098,6 +1112,10 @@ function TestMissedTween() {
 	LogTestResult(class'bbPlayer'.static.IGPlus_MissedTween('RunLGFR', S, 'RunLG', S, 0.5), "MissedTween_RunLGFR_to_RunLG_is_a_LoopAnim");
 }
 
+
+function bool NearF(float A, float B) {
+	return Abs(A - B) < 0.0001;
+}
 
 function bool NearVec(vector A, vector B) {
 	return VSize(A - B) < 0.05;
@@ -1425,6 +1443,7 @@ event int main(string Params) {
 	TestCrosshairShapes();
 	TestCrosshairLayerCanvas();
 	TestTweenPlaceholder();
+	TestDemoAnimStep();
 	TestMissedTween();
 	TestTransitionFrames();
 	TestHeadHitbox();

@@ -1290,9 +1290,12 @@ var int IGPlus_TI_AnimHead, IGPlus_TI_AnimNum;
 var name IGPlus_TI_RawSeq, IGPlus_TI_ShownSeq;
 var float IGPlus_TI_RawFrame, IGPlus_TI_ShownFrame, IGPlus_TI_ShownTween;
 var bool IGPlus_TI_bAnimSwapped;
-// What the last frame drew (demo playback puts it back only if the demo sent nothing newer).
+// Demo playback: what the last frame drew, when, and the SimAnim it had. Paused, it is drawn again
+// (IGPlus_PB_HoldPose). With no HUD of ours, Tick puts the engine's animation back by it.
 var name IGPlus_PB_Seq;
+var float IGPlus_PB_Frame, IGPlus_PB_Time;
 var Mesh IGPlus_PB_Mesh;
+var plane IGPlus_PB_Sim;
 // Client, on another player's pawn: the engine's tween state as drawn (IGPlus_TweenPlaceholder).
 var IGPlus_TweenTrack IGPlus_Tween;
 // Client, on another player's pawn: its animation and SimAnim at the last
@@ -17347,6 +17350,9 @@ simulated event Tick(float DeltaTime) {
 
 	super.Tick(DeltaTime);
 
+	if (Level.NetMode == NM_Client && IGPlus_InDemoPlayback())
+		IGPlus_PB_Tick(DeltaTime);
+
 	// The engine has run this frame's animation. Start the tween the server started.
 	if (Role == ROLE_SimulatedProxy && IGPlus_TI_bAnimSwapped == false) {
 		if (IGPlus_MissedTween(IGPlus_MT_LastSeq, IGPlus_MT_LastSim, AnimSequence, SimAnim, AnimFrame)) {
@@ -17378,17 +17384,6 @@ simulated event Tick(float DeltaTime) {
 				&& (GetAnimGroup(AnimSequence) == 'Waiting' || IGPlus_SpawnPose_bUnseen))
 				AnimFrame = 0.0;
 		}
-	}
-
-	// Played back, no view of ours puts the animation a frame drew back after it
-	// (our PostRender does that). The Pure HUD does (PureHUDHelper.RestoreDrawnAnims).
-	// Without it, it is put back here, but the engine has played this frame already.
-	if ((IGPlus_TI_bAnimSwapped || IGPlus_NF_bMesh) && Level.NetMode == NM_Client && IGPlus_InDemoPlayback()) {
-		if (AnimSequence != IGPlus_PB_Seq)
-			IGPlus_TI_bAnimSwapped = false;
-		if (Mesh != IGPlus_PB_Mesh)
-			IGPlus_NF_bMesh = false;
-		IGPlus_AnimRestore();
 	}
 
 	if (IGPlus_ShowRealModelsInDemo())
@@ -17432,7 +17427,84 @@ simulated event Tick(float DeltaTime) {
 	if (bTIPass == false && Role == ROLE_SimulatedProxy && Level.NetMode == NM_Client)
 		IGPlus_FlipFix_Plain();
 	IGPlus_PB_Seq = AnimSequence;
+	IGPlus_PB_Frame = AnimFrame;
 	IGPlus_PB_Mesh = Mesh;
+	IGPlus_PB_Sim = SimAnim;
+	IGPlus_PB_Time = Level.TimeSeconds;
+}
+
+// Demo playback, every Tick, before anything reads the animation.
+simulated function IGPlus_PB_Tick(float DeltaTime) {
+	local float Paused;
+
+	// The level's time runs on while a demo is paused and we do not tick.
+	// The pose timers go on from where they were.
+	Paused = Level.TimeSeconds - IGPlus_PB_Time - DeltaTime;
+	if (IGPlus_PB_Time > 0.0 && Paused > 0.001) {
+		IGPlus_FlipFix_Time += Paused;
+		IGPlus_FlipFix_FlipTime += Paused;
+		IGPlus_FlipFix_TurnT0 += Paused;
+		IGPlus_FlipFix_CatchTime += Paused;
+		if (IGPlus_SpawnPose_ShownTime > 0.0)
+			IGPlus_SpawnPose_ShownTime += Paused;
+	}
+
+	// The Pure HUD puts the engine's animation back after each frame
+	// (PureHUDHelper.RestoreDrawnAnims). A movie tool may draw without it. Then
+	// the engine has just played the drawn animation, and its own one takes
+	// this frame's step here. What the demo sent since is newer and stays.
+	if (IGPlus_TI_bAnimSwapped) {
+		if (AnimSequence != IGPlus_PB_Seq
+			&& (IGPlus_Tween == none || IGPlus_Tween.bPlaceholder == false || AnimSequence != IGPlus_Tween.PlaceholderSeq))
+			IGPlus_TI_bAnimSwapped = false;
+		else if (SimAnim != IGPlus_PB_Sim)
+			IGPlus_TI_RawFrame = AnimFrame;
+		else
+			IGPlus_TI_RawFrame = IGPlus_PB_Step(IGPlus_TI_RawFrame, IGPlus_PB_PlayRate(), TweenRate, bAnimLoop, AnimLast, DeltaTime);
+	}
+	if (Mesh != IGPlus_PB_Mesh)
+		IGPlus_NF_bMesh = false;
+	IGPlus_AnimRestore();
+}
+
+// How fast the engine plays our animation. A rate below 0 goes with the speed we move at.
+simulated function float IGPlus_PB_PlayRate() {
+	if (AnimRate >= 0.0)
+		return AnimRate;
+	return FMax(AnimMinRate, -AnimRate * VSize(Velocity));
+}
+
+// Frame after Dt seconds: a blend (below 0) runs up to 0 and the animation plays on from there.
+static function float IGPlus_PB_Step(float Frame, float Rate, float Tween, bool bLoop, float Last, float Dt) {
+	if (Frame < 0.0) {
+		if (Tween <= 0.0)
+			return Frame;
+		if (Frame + Tween * Dt < 0.0)
+			return Frame + Tween * Dt;
+		Dt += Frame / Tween;
+		Frame = 0.0;
+	}
+	Frame += Rate * Dt;
+	if (bLoop)
+		return Frame - int(Frame);
+	return FMin(Frame, FMax(Last, 0.0));
+}
+
+// Demo playback, before a paused frame is drawn (PureHUDHelper.HoldDrawnAnims): the last
+// played frame's pose again. IGPlus_AnimRestore takes it off after the frame.
+simulated function IGPlus_PB_HoldPose() {
+	if (IGPlus_PB_Seq == '' || IGPlus_TI_bAnimSwapped || IGPlus_NF_bMesh)
+		return;
+	IGPlus_TI_RawSeq = AnimSequence;
+	IGPlus_TI_RawFrame = AnimFrame;
+	IGPlus_TI_bAnimSwapped = true;
+	AnimSequence = IGPlus_PB_Seq;
+	AnimFrame = IGPlus_PB_Frame;
+	if (Mesh != IGPlus_PB_Mesh) {
+		IGPlus_NF_RawMesh = Mesh;
+		IGPlus_NF_bMesh = true;
+		Mesh = IGPlus_PB_Mesh;
+	}
 }
 
 // A tick position is a float, and a float has 24 bits: counted from the map's

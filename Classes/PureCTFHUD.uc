@@ -29,6 +29,12 @@ simulated function PostRender(canvas Canvas)
 	class'PureHUDHelper'.static.RestoreDrawnAnims(self);
 }
 
+simulated event PreRender(canvas Canvas)
+{
+	Super.PreRender(Canvas);
+	class'PureHUDHelper'.static.HoldDrawnAnims(self);
+}
+
 simulated function DrawStatus(Canvas Canvas)
 {
 	class'PureHUDHelper'.static.DrawStatus(self, Canvas);
