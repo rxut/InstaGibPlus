@@ -559,6 +559,7 @@ var float IGPlus_TlocHideArrivingUntil; // our local disc was used: hide the ser
 var float IGPlus_TlocLastPressTS;       // last translocator fire/alt press (move timeline)
 var float IGPlus_TlocPredictTS;         // when a predicted translocation used the disc up
 var bool IGPlus_DidTranslocate;
+var float IGPlus_TlocTime;                   // Server: when we last translocated
 // Kickers and jump pads. A pass along the edge of one can launch the client
 // and miss the server by a fraction of a unit, and the server's correction
 // then pulls the player back down. The client counts the launches it made
@@ -6685,6 +6686,7 @@ function Pawn IGPlus_TlocOverlapping(vector L) {
 function IGPlus_AfterTranslocate() {
 	IGPlus_DidTranslocate = (VSize(Location - TlocPrevLocation) > 1);
 	if (IGPlus_DidTranslocate) {
+		IGPlus_TlocTime = Level.TimeSeconds;
 		// A teleport, not a step: no eye-height smoothing (as for teleporters).
 		IgnoreZChangeTicks = 2;
 		IGPlus_NotifiedTranslocate = false;

@@ -750,6 +750,9 @@ function bool IGPlus_JumpedSince() {
 
 	// (not CompTime: a carry can end past the teleport)
 	Since = CompTime - CompCarry + 0.0005;
+	if (bbPlayer(Actual) != None && bbPlayer(Actual).IGPlus_TlocTime > Since)
+		return true;
+	// A map's teleporter tells us nothing: a step too long to be movement.
 	Later = Actual.Location;
 	LaterTime = Level.TimeSeconds;
 	Idx = DataIndex;
