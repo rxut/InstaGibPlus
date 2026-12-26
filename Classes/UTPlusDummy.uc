@@ -741,6 +741,48 @@ function CompEnd() {
     }
 }
 
+// Did the player teleport after the snapshot this rewind put them back to?
+function bool IGPlus_JumpedSince() {
+	local int Idx, Scans;
+	local UTPlusSnapshot Snap;
+	local vector Later;
+	local float LaterTime, Since;
+
+	// (not CompTime: a carry can end past the teleport)
+	Since = CompTime - CompCarry + 0.0005;
+	Later = Actual.Location;
+	LaterTime = Level.TimeSeconds;
+	Idx = DataIndex;
+	for (Scans = 0; Scans < arraycount(Data); Scans++) {
+		Idx = (Idx - 1 + arraycount(Data)) % arraycount(Data);
+		Snap = Data[Idx];
+		if (Snap == None || Snap.ServerTimeStamp <= 0)
+			continue;
+		if (class'bbPlayer'.static.IGPlus_TI_IsJump(Snap.Loc, Later, 1, LaterTime - Snap.ServerTimeStamp))
+			return true;
+		if (Snap.ServerTimeStamp <= Since)
+			return false;
+		Later = Snap.Loc;
+		LaterTime = Snap.ServerTimeStamp;
+	}
+	return false;
+}
+
+// A combo's blast: a player who teleported to it after the moment on the
+// shooter's screen is tested where they are now. Put back to their old spot
+// they were out of its reach, and their disc was gone already, so the blast
+// hit neither.
+function bool IGPlus_LiveForBlast(vector Blast) {
+	if (bCompActive == false || Actual == None || Actual.bDeleteMe)
+		return false;
+	if (VSize(Actual.Location - Blast) >= VSize(Location - Blast) && FastTrace(Location, Blast))
+		return false;
+	if (IGPlus_JumpedSince() == false || FastTrace(Actual.Location, Blast) == false)
+		return false;
+	CompEnd();
+	return true;
+}
+
 simulated function bool AdjustHitLocation(out vector HitLocation, vector TraceDir) {
 	local float adjZ, maxZ;
 	local vector HitDeltaXY;

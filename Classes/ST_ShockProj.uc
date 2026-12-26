@@ -733,6 +733,7 @@ function SuperExplosion() {
 	local int RewindMs;
 	local UTPure PureRef;
 	local ST_ProjectileDummy PD;
+	local UTPlusDummy D;
 	local bbPlayer DiscOwner;
 
 	ComboDamage = WImp.WeaponSettings.ShockComboDamage;
@@ -786,6 +787,9 @@ function SuperExplosion() {
 				PD.SetCollision(false, false, false);
 				PD.bProjTarget = false;
 			}
+		for (D = PureRef.CompDummies; D != None; D = D.Next)
+			if (D.IGPlus_LiveForBlast(Location) && bbPlayer(Instigator).bDrawDebugData)
+				bbPlayer(Instigator).ClientDebugMessage("Shock combo (server): "$IGPlus_ActorName(D.Actual)$" had teleported since our screen, tested where they are now");
 	}
 
 	// The owner's own combo by its own deterministic disc: the blast here only
