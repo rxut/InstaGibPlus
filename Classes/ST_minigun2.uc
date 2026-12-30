@@ -174,6 +174,18 @@ state AltFiring
 Begin:
 }
 
+state ClientActive
+{
+	simulated function AnimEnd()
+	{
+		// PlaySelect clears this locally, and with predicted switching the
+		// server's true comes later than our raise ends. A click in between
+		// fired on the server only.
+		bCanClientFire = true;
+		Super.AnimEnd();
+	}
+}
+
 state ClientFiring
 {
 	simulated function AnimEnd()
