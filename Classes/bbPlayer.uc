@@ -4260,8 +4260,11 @@ function vector IGPlus_PSAShotOrigin(IGPlus_ServerMove SM, float PrevTS, int Mer
 		return Location;
 
 	// Exact when the client sent it, or the previous move (and nothing
-	// between) reported it. Both have to fit this move.
+	// between) reported it. Both have to fit this move. Fired from a lift
+	// while we stand on one, only the reported spot: it stands on our lift,
+	// and the weapons take the lift's lead off it (IGPlus_OwnLiftLead).
 	if (IGPlus_ShotStartTS == SM.TimeStamp
+		&& (StartLift == None || Mover(Base) == None)
 		&& IGPlus_ReportedStartHolds(IGPlus_ShotStart, ClientStart, Location.Z)) {
 		ClientStart = IGPlus_ShotStart;
 		bExact = true;
