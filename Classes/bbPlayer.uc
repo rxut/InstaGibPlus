@@ -509,10 +509,9 @@ var vector IGPlus_PSALastClientLoc;
 var float IGPlus_PSALastClientTS;
 var Actor IGPlus_PSALastClientBase;     // what it stood on then, and where on it
 var vector IGPlus_PSALastClientSpot;
-// Where a shot's move began, when that is not the spot last sent: a correction
-// or a bump moved the body in between (xxServerShotStart).
-var vector IGPlus_MoveStart, IGPlus_LastSentLoc; // client
-var float IGPlus_ShotStartTS;                    // server
+// Where a shot's move began (xxServerShotStart).
+var vector IGPlus_MoveStart;  // client
+var float IGPlus_ShotStartTS; // server
 var vector IGPlus_ShotStart;
 // Server: for the shot being run, how far the client's own spot was from ours
 // when it fired (-1: not known), and which of the two the shot left from
@@ -9019,8 +9018,9 @@ function xxServerShotCopy(float TS, int View, int Data, int PRT) {
 	IGPlus_ShotCopyPRT = PRT;
 }
 
-// Client to server, just ahead of a shot's move that began somewhere else than
-// the move before it ended (floats: a vector arrives rounded to whole units).
+// Client to server, just ahead of a shot's move: where it began. The move before
+// can't tell: a correction or a bump came between, or it was lost on the way
+// (floats: a vector arrives rounded to whole units).
 function xxServerShotStart(float TS, float X, float Y, float Z) {
 	IGPlus_ShotStartTS = TS;
 	IGPlus_ShotStart.X = X;
@@ -12959,7 +12959,7 @@ function xxReplicateMove(
 		LastMove.NextMove = PendingMove;
 	PendingMove = None;
 
-	if (bDetLocalShot && IGPlus_MoveStart != IGPlus_LastSentLoc)
+	if (bDetLocalShot)
 		xxServerShotStart(NewMove.TimeStamp, IGPlus_MoveStart.X, IGPlus_MoveStart.Y, IGPlus_MoveStart.Z);
 	SendSavedMove(NewMove, OldMove);
 
@@ -13131,7 +13131,6 @@ function SendSavedMove(IGPlus_SavedMove Move, optional IGPlus_SavedMove OldMove)
 	);
 
 	debugServerMoveCallsSent += 1;
-	IGPlus_LastSentLoc = Location;
 	IGPlus_LastMoveSendTS = Level.TimeSeconds;
 	// A hitscan shot's move (the only ones with an eye height): its copy
 	// follows in a later frame (IGPlus_SendShotCopy).
