@@ -205,13 +205,45 @@ function HandleDetServerFire(bool bAlt, rotator StepView, vector StepLoc) {
 	// (see ST_ShockRifle.HandleDetServerFire).
 	if (bAlt) {
 		if (!bChangeWeapon && !IsInState('DownWeapon'))
-			PlayAltFiring();
+			DetPlayServerFireAnim(true);
 		SpawnServerSlugAt(StepLoc + CalcDrawOffset(), StepView, StepView, LiftLead != vect(0,0,0));
 	} else {
 		if (!bChangeWeapon && !IsInState('DownWeapon'))
-			PlayFiring();
+			DetPlayServerFireAnim(false);
 		SpawnServerChunksAt(StepLoc + CalcDrawOffset(), StepView, LiftLead != vect(0,0,0));
 	}
+}
+
+// The server's weapon stays in Idle, where AnimEnd is off. With it on, Idle
+// plays the reload after the shot, as stock's fire states do, for spectators.
+function DetPlayServerFireAnim(bool bAlt) {
+	if (bAlt)
+		PlayAltFiring();
+	else
+		PlayFiring();
+	if (IsInState('Idle'))
+		Enable('AnimEnd');
+}
+
+// The reload after a shot, with stock's speeds and sound.
+simulated function bool DetPlayReload() {
+	if (AmmoType == None || AmmoType.AmmoAmount <= 0)
+		return false;
+	if (AnimSequence == 'Fire')
+		PlayFastReloading();
+	else if (AnimSequence == 'AltFire')
+		PlayReloading();
+	else
+		return false;
+	return true;
+}
+
+// The shooter's own screen: deterministic shots stay out of ClientFiring.
+simulated function AnimEnd() {
+	if (Level.NetMode == NM_Client && bCanClientFire && IsDetActive()
+		&& PlayerPawn(Owner).Player != None && DetPlayReload())
+		return;
+	Super.AnimEnd();
 }
 
 function SpawnServerChunks()
@@ -764,10 +796,10 @@ state Idle
 
 	function AnimEnd()
 	{
-		if (IsDetActive())
-			PlayIdleAnim();
-		else
+		if (IsDetActive() == false)
 			Super.AnimEnd();
+		else if (DetPlayReload() == false)
+			PlayIdleAnim();
 	}
 
 	function bool PutDown()

@@ -72,6 +72,8 @@ simulated function DetResetDeterministicState() {
 
 // Cancel an active alt charge without resetting the refire clock (NextDetFireTS).
 simulated function DetCancelAltCharge() {
+	if (bDetWasAltHeld && Role == ROLE_Authority)
+		StopChargeSound();
 	bDetWasAltHeld = false;
 	DetCachedChargeData = 0;
 	DetAltAmmoSpent = 0;
@@ -274,6 +276,8 @@ simulated function bool DetProcessStep(
 			bbPlayer(Owner).IGPlus_DetClientShotTS = StepTS;
 		}
 		bDetWasAltHeld = true;
+		if (bServerSide)
+			DetPlayServerCharge();
 		return true;
 	}
 
@@ -301,6 +305,16 @@ simulated function bool DetProcessStep(
 	DetShotInterval = PrimaryShotInterval();
 	NextDetFireTS = class'bbPlayer'.static.IGPlus_DetNextShotTS(StepTS, NextDetFireTS, DetShotInterval);
 	return true;
+}
+
+// The charge as others see and hear it: stock's animation, held at its end until
+// the glob leaves. Not while the last shot's animation runs, NormalFire waits for
+// it to end: Idle starts the charge then.
+function DetPlayServerCharge() {
+	if (bChangeWeapon || !IsInState('Idle'))
+		return;
+	PlayAltFiring();
+	Disable('AnimEnd');
 }
 
 function HandleDetServerFire(rotator StepView, vector StepLoc) {
@@ -332,7 +346,8 @@ function HandleDetServerAltFire(rotator StepView, vector StepLoc, float CS) {
 	if (!bChangeWeapon && !IsInState('DownWeapon') && Pawn(Owner) != None && Pawn(Owner).Weapon == self) {
 		PlayAltBurst();
 		GotoState('NormalFire');
-	}
+	} else
+		StopChargeSound();
 }
 
 simulated function DetPlayPrimaryFiringAnim() {
@@ -549,7 +564,10 @@ Begin:
 		if (Pawn(Owner).bAltFire != 0) AltFire(0.0);
 	}
 	Disable('AnimEnd');
-	PlayIdleAnim();
+	if (IsDetActive() && bDetWasAltHeld)
+		DetPlayServerCharge();
+	else
+		PlayIdleAnim();
 }
 
 state ClientAltFiring

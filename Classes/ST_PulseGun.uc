@@ -209,7 +209,6 @@ state NormalFire
 
     function EndState()
     {
-        PlaySpinDown();
         AmbientSound = None;
         AmbientGlow = 0;
         OldFlashCount = FlashCount;

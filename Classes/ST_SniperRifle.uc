@@ -225,8 +225,11 @@ function HandleDetServerFire(rotator StepView, vector StepLoc) {
 
 	// Mid-switch shot: no fire anim, or it hijacks the holster schedule
 	// (see ST_ShockRifle.HandleDetServerFire).
-	if (!bChangeWeapon && !IsInState('DownWeapon'))
+	if (!bChangeWeapon && !IsInState('DownWeapon')) {
 		PlayFiring();
+		if (IsInState('Idle'))
+			Enable('AnimEnd');
+	}
 	// Traced once the tick's packets are all read, in the order the shots
 	// were fired (bbPlayer.IGPlus_QueueShot). Now, where that can't be done.
 	if (bbPlayer(PawnOwner) == None || bbPlayer(PawnOwner).IGPlus_QueueShot(self, StepView, StepLoc) == false)
@@ -587,6 +590,13 @@ state Idle
 			return;
 		}
 		Super.BeginState();
+	}
+
+	// Off in Idle, on for a shot: back to the resting animation, for spectators.
+	function AnimEnd()
+	{
+		Disable('AnimEnd');
+		PlayIdleAnim();
 	}
 }
 

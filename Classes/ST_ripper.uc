@@ -103,11 +103,8 @@ simulated function bool DetProcessStep(
 	if (!bClientPredictedStep)
 		return true;
 
-	if (!bFireHeld && !bForceFire && !bAltHeld && !bForceAlt) {
-		if (!bServerSide && AnimSequence == 'Fire')
-			PlayIdleAnim();
+	if (!bFireHeld && !bForceFire && !bAltHeld && !bForceAlt)
 		return true;
-	}
 
 	BP = bbPlayer(Owner);
 	if (BP == none)
@@ -192,8 +189,12 @@ function HandleDetServerFire(bool bAlt, rotator StepView, vector StepLoc) {
 
 	// Mid-switch shot: no fire anim, or it hijacks the holster schedule
 	// (see ST_ShockRifle.HandleDetServerFire).
-	if (!bChangeWeapon && !IsInState('DownWeapon'))
+	if (!bChangeWeapon && !IsInState('DownWeapon')) {
 		DetPlayFireAnim(bAlt);
+		// Idle sways again after the shot, for spectators.
+		if (IsInState('Idle'))
+			Enable('AnimEnd');
+	}
 	SpawnServerRazorAt(bAlt, StepLoc - LiftLead, StepView, StepView, LiftLead != vect(0,0,0));
 }
 
@@ -464,9 +465,10 @@ state Idle
 
 	function AnimEnd()
 	{
-		if (IsDetActive())
+		if (IsDetActive()) {
+			Disable('AnimEnd');
 			PlayIdleAnim();
-		else
+		} else
 			Super.AnimEnd();
 	}
 

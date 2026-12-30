@@ -115,6 +115,9 @@ state NormalFire
 
 	function AnimEnd()
 	{
+		// Stock starts the animation again by firing again. Bullets come from Tick
+		// here, so only the animation, or spectators see the barrel stop.
+		PlayAnim('Shoot1', 1 + 0.6 * FireAdjust, 0.05);
 		if ( AmbientSound == None )
 			AmbientSound = FireSound;
 		if ( Affector != None )

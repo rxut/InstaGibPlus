@@ -716,14 +716,32 @@ simulated function float DetFullLoadCarry(int NumRockets, float LoadElapsed) {
 	return DetCarryOf(LoadElapsed - DetFullLoadTime);
 }
 
-simulated function DetPlayServerChargeSound(bool bRotate) {
-	if (Role != ROLE_Authority || Owner == none || Pawn(Owner) == none)
+// The server's weapon stays in Idle while it loads. Others see and hear it, so it
+// plays stock's order there: Rotate1, Load2, Rotate2 .. Load6.
+function DetPlayServerLoadStart() {
+	if (bChangeWeapon || !IsInState('Idle'))
 		return;
+	PlayRotating(0);
+	Enable('AnimEnd');
+}
 
-	if (bRotate)
-		Owner.PlayOwnedSound(Misc3Sound, SLOT_None, 0.1 * Pawn(Owner).SoundDampening);
-	else
-		Owner.PlayOwnedSound(CockingSound, SLOT_None, Pawn(Owner).SoundDampening);
+function bool DetServerLoading() {
+	return bDetPrimaryCycleActive || bDetWasAltHeld;
+}
+
+function DetPlayServerNextLoadAnim() {
+	local int i;
+
+	for (i = 0; i < 5; i++) {
+		if (AnimSequence == RotateAnim[i]) {
+			PlayLoading(1.1, i + 1);
+			return;
+		}
+		if (i < 4 && AnimSequence == LoadAnim[i + 1]) {
+			PlayRotating(i + 1);
+			return;
+		}
+	}
 }
 
 // DetProcessStep runs on both sides: the server spawns authoritative
@@ -828,7 +846,7 @@ simulated function bool DetProcessStep(
 			bDetPendingAltTap = false;
 			DetCachedChargeData = 1;
 			if (AmmoType != none && AmmoType.AmmoAmount > 0)
-				DetPlayServerChargeSound(true);
+				Owner.PlayOwnedSound(Misc3Sound, SLOT_None, 0.1 * Pawn(Owner).SoundDampening);
 			HandleDetServerAltFire(StepView, StepLoc, 1);
 			DetStartCooldown(DetPostFireInterval(1));
 			return true;
@@ -920,7 +938,7 @@ simulated function bool DetProcessStep(
 		} else {
 			DetPrimaryLoadElapsed = Carry;
 			if (bServerSide)
-				DetPlayServerChargeSound(true);
+				DetPlayServerLoadStart();
 			else
 				DetEnsureClientLoadState(false);
 		}
@@ -938,8 +956,6 @@ simulated function bool DetProcessStep(
 			// mirroring base UT99's per-AnimEnd sample so a brief tap doesn't latch.
 			if (NumRockets > DetPrimaryPredictedLoaded && bAltHeld)
 				bDetPrimaryTightLatched = true;
-			if (bServerSide && NumRockets > DetPrimaryPredictedLoaded)
-				DetPlayServerChargeSound(false);
 			DetPrimaryPredictedLoaded = NumRockets;
 			if (!bServerSide && ClientRocketsLoaded > NumRockets)
 				ClientRocketsLoaded = NumRockets;
@@ -974,8 +990,6 @@ simulated function bool DetProcessStep(
 		bDetWasFireHeld = false;
 		if (bDetPrimaryCycleActive) {
 			NumRockets = DetResolvePrimaryEdgeCharge(DetChargeData);
-			if (bServerSide && NumRockets > DetPrimaryPredictedLoaded)
-				DetPlayServerChargeSound(false);
 			if (bServerSide) {
 				HandleDetServerFire(StepView, StepLoc, NumRockets, bDetPrimaryTightLatched || bAltHeld);
 				DetPrimarySendServerConfirm(NumRockets, false);
@@ -998,7 +1012,7 @@ simulated function bool DetProcessStep(
 		DetAltCycleStartBudget = Max(1, AmmoType.AmmoAmount);
 		DetCachedChargeData = 1;
 		if (bServerSide)
-			DetPlayServerChargeSound(true);
+			DetPlayServerLoadStart();
 		else {
 			// Mirror primary: deterministic cycle owns initial consume.
 			DetResetClientAmmoTracking();
@@ -1012,8 +1026,6 @@ simulated function bool DetProcessStep(
 
 	if (bAltHeld && bDetWasAltHeld) {
 		NumRockets = DetCalculateCharge(DetAltLoadElapsed);
-		if (bServerSide && NumRockets > DetCachedChargeData)
-			DetPlayServerChargeSound(false);
 		if (!bServerSide && ClientRocketsLoaded > NumRockets)
 				ClientRocketsLoaded = NumRockets;
 		DetCachedChargeData = NumRockets;
@@ -1042,8 +1054,6 @@ simulated function bool DetProcessStep(
 			NumRockets = DetCalculateCharge(DetAltLoadElapsed);
 			if (DetChargeData > 0)
 				NumRockets = Min(NumRockets, Clamp(DetChargeData, 1, 6));
-			if (bServerSide && NumRockets > DetCachedChargeData)
-				DetPlayServerChargeSound(false);
 			if (bServerSide) HandleDetServerAltFire(StepView, StepLoc, NumRockets);
 			else HandleDetClientLoadedFire(true, NumRockets, false);
 			DetStartCooldown(DetPostFireInterval(NumRockets));
@@ -1656,6 +1666,16 @@ state FireRockets
 		{
 			LockedTarget = None;
 			GotoState('Idle');
+			// The reload after a volley, for others. Stock plays it in here,
+			// the deterministic code has it in the cooldown.
+			if (IsDetActive() && IsInState('Idle')) {
+				if (DetServerLoading())
+					DetPlayServerLoadStart();
+				else if (AmmoType.AmmoAmount > 0) {
+					PlayLoading(1.5, 0);
+					Enable('AnimEnd');
+				}
+			}
 			return;
 		}
 
@@ -1824,9 +1844,14 @@ state Idle
 
 	function AnimEnd()
 	{
-		if (IsPingCompEnabled() && PlayerPawn(Owner) != None)
-			PlayIdleAnim();
-		else
+		if (IsPingCompEnabled() && PlayerPawn(Owner) != None) {
+			if (DetServerLoading())
+				DetPlayServerNextLoadAnim();
+			else {
+				Disable('AnimEnd');
+				PlayIdleAnim();
+			}
+		} else
 			Super.AnimEnd();
 	}
 
@@ -1841,7 +1866,12 @@ Begin:
 	bPointing=False;
 	if (AmmoType.AmmoAmount<=0)
 		DetSwitchToBestIfEquipped();
-	PlayIdleAnim();
+	// Not over the reload. A load can have started while the weapon came up.
+	if (IsDetActive() && DetServerLoading()) {
+		if (AnimSequence == 'Idle')
+			DetPlayServerLoadStart();
+	} else if (!IsDetActive() || !IsAnimating() || AnimSequence != LoadAnim[0])
+		PlayIdleAnim();
 	OldTarget = CheckTarget();
 	SetTimer(1.25,True);
 	LockedTarget = None;

@@ -240,7 +240,7 @@ function HandleDetServerFire(bool bAlt, rotator StepView, vector StepLoc) {
 }
 
 // One pass of the fire anim, like ST_ripper.DetPlayFireAnim. The server's weapon
-// stays in Idle (AnimEnd off), so the stock looping Fire1/Fire2 never stopped and
+// stays in Idle, so the stock looping Fire1/Fire2 never stopped and
 // other players saw the shock keep firing after a single shot.
 function DetPlayServerFireAnim(bool bAlt) {
 	if (bAlt) {
@@ -250,6 +250,8 @@ function DetPlayServerFireAnim(bool bAlt) {
 		PlayOwnedSound(FireSound, SLOT_None, Pawn(Owner).SoundDampening*4.0);
 		PlayAnim('Fire1', 0.30 + 0.30 * FireAdjust, 0.05);
 	}
+	if (IsInState('Idle'))
+		Enable('AnimEnd');
 }
 
 // Around a moving lift our ball leaves from where our client's screen has us
@@ -1388,6 +1390,13 @@ state Idle
 			return;
 		}
 		Super.BeginState();
+	}
+
+	// Off in Idle, on for a shot: back to the resting animation, for spectators.
+	function AnimEnd()
+	{
+		Disable('AnimEnd');
+		PlayIdleAnim();
 	}
 }
 
