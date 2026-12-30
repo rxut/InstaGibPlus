@@ -676,9 +676,9 @@ var float IGPlus_LastMoveSendTS; // client: the frame of the last move call
 // Client: our launcher fired a loaded volley on the release this frame (its
 // rockets, +8 for grenades, 0: none). The release's move gets a copy too:
 // lost, with a switch right behind it, the server would never hear of the
-// release and cancel the load.
+// release and cancel the load. The bio rifle's charged glob sets 8 too.
 var int IGPlus_RocketRelCopy;
-var int IGPlus_StatRocketResent; // server: volleys run from that copy
+var int IGPlus_StatRocketResent; // server: volleys and charged globs run from that copy
 var int IGPlus_HitStatResent; // server: shots run from their copy
 var int IGPlus_MoveCharge;
 var bool IGPlus_bMovePress;
@@ -9036,6 +9036,7 @@ function xxServerShotStart(float TS, float X, float Y, float Z) {
 function IGPlus_RunShotCopy(IGPlus_ServerMove SM) {
 	local Weapon W;
 	local ST_UT_Eightball EB;
+	local ST_ut_biorifle BR;
 	local rotator View;
 	local int Verdict;
 	local float VolleyTS;
@@ -9054,6 +9055,19 @@ function IGPlus_RunShotCopy(IGPlus_ServerMove SM) {
 				IGPlus_DetFireClockOK(), SM.ShotCopyData & 7, false, false);
 			// A volley notes the running move's time, not the step's.
 			if (EB.DetLastVolleyTS != VolleyTS)
+				IGPlus_StatRocketResent++;
+		}
+		return;
+	}
+	// The charged glob's release, the same way.
+	BR = ST_ut_biorifle(W);
+	if (BR != None) {
+		if (BR.bDetWasAltHeld) {
+			View.Pitch = SM.ShotCopyView >>> 16;
+			View.Yaw = SM.ShotCopyView & 0xFFFF;
+			IGPlus_DetProcessStep(BR, SM.ShotCopyTS, View, Location, false, false, false, false, true,
+				IGPlus_DetFireClockOK(), SM.ShotCopyData & 0xF);
+			if (IGPlus_DetLastShotTS == SM.ShotCopyTS)
 				IGPlus_StatRocketResent++;
 		}
 		return;
@@ -13156,6 +13170,13 @@ function SendSavedMove(IGPlus_SavedMove Move, optional IGPlus_SavedMove OldMove)
 			IGPlus_ShotCopyData = (Move.DetChargeData & 7) | (IGPlus_RocketRelCopy & 8) | ((Move.DetWeaponIndex & 7) << 12);
 			if (IGPlus_RocketRelCopy < 8 && Move.bAltFire)
 				IGPlus_ShotCopyData = IGPlus_ShotCopyData | 16;
+			IGPlus_ShotCopyPRT = 0;
+		} else if (Move.DetWeaponIndex == IGPLUS_DetWEAPON_BioRifle && Move.bAltFire == false) {
+			// The bio rifle's charged glob: the charge goes to 9.
+			IGPlus_ShotCopyTS = Move.TimeStamp;
+			IGPlus_ShotCopyFrameTS = Level.TimeSeconds;
+			IGPlus_ShotCopyView = ViewPacked;
+			IGPlus_ShotCopyData = (Move.DetChargeData & 0xF) | ((Move.DetWeaponIndex & 7) << 12);
 			IGPlus_ShotCopyPRT = 0;
 		}
 		IGPlus_RocketRelCopy = 0;

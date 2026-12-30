@@ -239,6 +239,8 @@ simulated function bool DetProcessStep(
 				// Mirror the server: same holster hold, and end the move on
 				// this frame so the server releases at the same timestamp.
 				bbPlayer(Owner).IGPlus_DetNoteShot(StepTS, 0.30);
+				// Its move gets a copy (bbPlayer.SendSavedMove).
+				bbPlayer(Owner).IGPlus_RocketRelCopy = 8;
 			}
 			// A glob has no due time: the next shot counts from its step.
 			DetShotDueTS = 0.0;
