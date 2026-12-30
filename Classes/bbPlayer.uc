@@ -509,6 +509,11 @@ var vector IGPlus_PSALastClientLoc;
 var float IGPlus_PSALastClientTS;
 var Actor IGPlus_PSALastClientBase;     // what it stood on then, and where on it
 var vector IGPlus_PSALastClientSpot;
+// Where a shot's move began, when that is not the spot last sent: a correction
+// or a bump moved the body in between (xxServerShotStart).
+var vector IGPlus_MoveStart, IGPlus_LastSentLoc; // client
+var float IGPlus_ShotStartTS;                    // server
+var vector IGPlus_ShotStart;
 // Server: for the shot being run, how far the client's own spot was from ours
 // when it fired (-1: not known), and which of the two the shot left from
 // (IGPlus_PSAShotOrigin). 0 ours, 1 the client's because the two were close,
@@ -1682,7 +1687,8 @@ replication
 		xxServerMove,
 		xxServerMoveDead,
 		xxServerDetRedoMore,
-		xxServerShotCopy;
+		xxServerShotCopy,
+		xxServerShotStart;
 
 	reliable if ( Role < ROLE_Authority )
 		xxServerWeaponCommand,
@@ -4254,8 +4260,13 @@ function vector IGPlus_PSAShotOrigin(IGPlus_ServerMove SM, float PrevTS, int Mer
 	if (Mover(SM.ClientBase) != none)
 		return Location;
 
-	// Exact when the previous move (and nothing between) reported it.
-	if (IGPlus_PSALastClientTS == PrevTS
+	// Exact when the client sent it, or the previous move (and nothing
+	// between) reported it. Both have to fit this move.
+	if (IGPlus_ShotStartTS == SM.TimeStamp
+		&& IGPlus_ReportedStartHolds(IGPlus_ShotStart, ClientStart, Location.Z)) {
+		ClientStart = IGPlus_ShotStart;
+		bExact = true;
+	} else if (IGPlus_PSALastClientTS == PrevTS
 		&& Abs(SM.TimeStamp - PrevTS - SM.MoveDeltaTime) < 0.5 * SM.MoveDeltaTime
 		&& IGPlus_ReportedStartHolds(IGPlus_PSALastClientLoc, ClientStart, Location.Z)) {
 		ClientStart = IGPlus_PSALastClientLoc;
@@ -9008,6 +9019,15 @@ function xxServerShotCopy(float TS, int View, int Data, int PRT) {
 	IGPlus_ShotCopyPRT = PRT;
 }
 
+// Client to server, just ahead of a shot's move that began somewhere else than
+// the move before it ended (floats: a vector arrives rounded to whole units).
+function xxServerShotStart(float TS, float X, float Y, float Z) {
+	IGPlus_ShotStartTS = TS;
+	IGPlus_ShotStart.X = X;
+	IGPlus_ShotStart.Y = Y;
+	IGPlus_ShotStart.Z = Z;
+}
+
 // Server: the shot from its copy, as its own move would have run it. The
 // fire clock keeps the next move's held button from firing it again.
 function IGPlus_RunShotCopy(IGPlus_ServerMove SM) {
@@ -12824,6 +12844,7 @@ function xxReplicateMove(
 
 	// Own boarding: a moving lift by us where the server has it, for this move.
 	IGPlus_OBBegin(NewMove);
+	IGPlus_MoveStart = Location;
 	// Simulate the movement locally.
 	ProcessMove(DeltaTime, NewAccel, DodgeMove, DeltaRot);
 	AutonomousPhysics(DeltaTime);
@@ -12938,6 +12959,8 @@ function xxReplicateMove(
 		LastMove.NextMove = PendingMove;
 	PendingMove = None;
 
+	if (bDetLocalShot && IGPlus_MoveStart != IGPlus_LastSentLoc)
+		xxServerShotStart(NewMove.TimeStamp, IGPlus_MoveStart.X, IGPlus_MoveStart.Y, IGPlus_MoveStart.Z);
 	SendSavedMove(NewMove, OldMove);
 
 	// Not in demo playback: the recording holds our weapon's anims and sounds.
@@ -13108,6 +13131,7 @@ function SendSavedMove(IGPlus_SavedMove Move, optional IGPlus_SavedMove OldMove)
 	);
 
 	debugServerMoveCallsSent += 1;
+	IGPlus_LastSentLoc = Location;
 	IGPlus_LastMoveSendTS = Level.TimeSeconds;
 	// A hitscan shot's move (the only ones with an eye height): its copy
 	// follows in a later frame (IGPlus_SendShotCopy).
